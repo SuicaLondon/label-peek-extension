@@ -42,7 +42,7 @@ for (const target of ['chrome', 'firefox', 'safari']) {
   if (target !== 'chrome') {
     await rm(path, { recursive: true, force: true })
     await cp(outDir, path, { recursive: true })
-    manifest.background = { scripts: ['background.js'], persistent: false }
+    manifest.background = { scripts: ['background.js'] }
   } else {
     manifest.background = { service_worker: 'background.js' }
   }
@@ -54,6 +54,7 @@ for (const target of ['chrome', 'firefox', 'safari']) {
     }))
   }
   if (target === 'firefox') {
+    manifest.background.persistent = false
     manifest.browser_specific_settings = {
       gecko: {
         id: 'label-peek@local.invalid',
