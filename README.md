@@ -77,6 +77,8 @@ The check runs the TypeScript compiler, Vite build, Vitest and Playwright. Chrom
 
 Automated browser tests use Chromium and simulated responses. Manual checks covered Firefox private windows and Apple's WebKit extension framework. Safari itself and native X permission prompts need further testing. Site markup and YouTube responses can change, and a successful response can still omit individual disclosures.
 
-## Credits
+## License and credits
+
+Label Peek's source code and documentation are available under the [MIT License](LICENSE). Each browser package includes a copy of the license.
 
 The [X preview script](https://greasyfork.org/en/scripts/612036-x-badge-ai-generated-youtube-videos/code) informed the link-matching approach. The sample thumbnail uses a [mountain photograph by Tomas Trajan](https://unsplash.com/photos/lone-hiker-stands-on-a-rocky-mountain-ridge-at-sunset-6YV8BWSqhL0), bundled locally under the [Unsplash License](https://unsplash.com/license). Its badges illustrate your settings.

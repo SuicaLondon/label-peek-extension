@@ -22,6 +22,8 @@ await build({
   ...shared, root: 'src/popup',
   build: { outDir, emptyOutDir: true }
 })
+assert((await lstat('LICENSE')).isFile(), 'Expected a regular license file')
+await cp('LICENSE', join(outDir, 'LICENSE'))
 await mkdir(join(outDir, 'icons'))
 for (const icon of icons) await cp(join('public', icon), join(outDir, icon))
 
@@ -65,7 +67,7 @@ for (const target of ['chrome', 'firefox', 'safari']) {
       .replace(/^(assets\/(?:index|preview))-[\w-]+\./, '$1.'))
   }
   assert.deepEqual(files.sort(), [
-    'manifest.json', 'index.html', 'content.js', 'background.js', ...icons,
+    'LICENSE', 'manifest.json', 'index.html', 'content.js', 'background.js', ...icons,
     'assets/index.js', 'assets/index.css', 'assets/preview.jpg',
   ].sort(), 'Unexpected browser package contents')
 }
