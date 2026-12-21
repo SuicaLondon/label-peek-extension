@@ -1,6 +1,7 @@
 {
   "name": "label-peek-extension",
   "version": "1.1.1",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.14.0",
