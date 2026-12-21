@@ -4,7 +4,8 @@ import type { Label } from '../settings'
 const fallbackVersion = '2.20261217.11.00'
 let pageVersion: string | undefined
 function webVersion() {
-  if (typeof document === 'undefined') return fallbackVersion
+  // The mobile page advertises an MWEB version, but this provider parses WEB responses.
+  if (typeof document === 'undefined' || location.hostname === 'm.youtube.com') return fallbackVersion
   if (pageVersion) return pageVersion
   for (const s of document.scripts) {
     if (s.src) continue
@@ -142,7 +143,9 @@ export const youtube = {
   async lookup(id, group, wanted = groups[group], version = webVersion()) {
     if (typeof id !== 'string' || !/^[\w-]{11}$/.test(id)) return {}
     const player = group === 'player'
-    const url = new URL(player ? 'https://www.youtube.com/youtubei/v1/player' : 'https://www.youtube.com/youtubei/v1/next')
+    // Keep requests same-origin in mobile content scripts. Background requests stay on www.
+    const origin = globalThis.location?.origin === 'https://m.youtube.com' ? 'https://m.youtube.com' : 'https://www.youtube.com'
+    const url = new URL(player ? '/youtubei/v1/player' : '/youtubei/v1/next', origin)
     url.searchParams.set('prettyPrint', 'false')
     url.searchParams.set('fields', player ? playerFields(wanted) : disclosureFields(wanted))
 

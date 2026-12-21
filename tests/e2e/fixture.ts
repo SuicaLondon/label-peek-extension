@@ -3,23 +3,28 @@ import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 export { expect } from '@playwright/test'
 
-export const test = base.extend<{ extensionId: string; grantX: boolean }>({
+export const test = base.extend<{ extensionId: string; grantX: boolean; mobileSafari: boolean }>({
   grantX: [false, { option: true }],
-  context: async ({ grantX }, use, info) => {
+  mobileSafari: [false, { option: true }],
+  context: async ({ grantX, mobileSafari }, use, info) => {
     const build = resolve('dist/chrome')
-    const dir = grantX ? info.outputPath('extension') : build
-    if (grantX) {
+    const dir = grantX || mobileSafari ? info.outputPath('extension') : build
+    if (grantX || mobileSafari) {
       // Headless Chromium cannot accept the native host permission prompt.
       // Change only a temporary test copy. The popup must still opt in to X.
-      cpSync(build, dir, { recursive: true })
+      cpSync(mobileSafari ? resolve('dist/safari') : build, dir, { recursive: true })
       const path = resolve(dir, 'manifest.json')
       const manifest = JSON.parse(readFileSync(path, 'utf8'))
-      manifest.host_permissions.push('https://x.com/*')
-      delete manifest.optional_host_permissions
+      // Chromium needs a service worker to exercise the Safari bundle offline.
+      if (mobileSafari) manifest.background = { service_worker: 'background.js' }
+      if (grantX) {
+        manifest.host_permissions.push('https://x.com/*')
+        delete manifest.optional_host_permissions
+      }
       writeFileSync(path, JSON.stringify(manifest))
     }
     const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium', headless: true, ignoreDefaultArgs: ['--disable-extensions'],
+      channel: 'chromium', headless: true, hasTouch: mobileSafari, isMobile: mobileSafari, ignoreDefaultArgs: ['--disable-extensions'],
       args: ['--disable-extensions-except=' + dir, '--load-extension=' + dir],
     })
     // The suite never contacts live sites. Page-specific routes override this.

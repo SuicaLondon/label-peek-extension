@@ -7,6 +7,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "pnpm typecheck && node scripts/build.mjs",
+    "build:ios": "pnpm build && bash scripts/ios.sh",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check": "pnpm build && pnpm test && pnpm test:e2e"

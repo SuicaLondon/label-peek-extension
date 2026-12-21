@@ -9,7 +9,10 @@ import { provider } from '../providers'
 void api.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' })
 const regular = new DisclosureCache(api.storage.local, api.alarms)
 const privateCache = new DisclosureCache()
-const youtubeOrigin = 'https://www.youtube.com/*'
+// Only Safari declares the mobile site. Keep relays restricted to YouTube.
+const youtubeOrigins = (api.runtime.getManifest().content_scripts ?? [])
+  .flatMap(script => script.matches ?? [])
+  .filter(pattern => siteFor(pattern) === 'youtube')
 const hasXAccess = () => api.permissions.contains({ origins: [xOrigin] })
 const revisions = { youtube: 0, x: 0 }
 let clearing = false
@@ -52,7 +55,7 @@ async function requestFromX(tabId: number, query: Lookup, incognito: boolean, re
 
   // Never open a tab for a lookup. Never retry a rejected request via another route.
   const yt = await load('youtube')
-  const tabs = yt.enabled && yt.labels.length ? await api.tabs.query({ url: youtubeOrigin }) : []
+  const tabs = yt.enabled && yt.labels.length ? await api.tabs.query({ url: youtubeOrigins }) : []
   const candidates = tabs.filter(tab => tab.id != null && !tab.discarded && tab.incognito === incognito)
   const candidate = candidates.find(tab => tab.status === 'complete') ?? candidates[0]
   if (candidate?.id == null) {
@@ -101,7 +104,7 @@ async function check(message: Query, sender: chrome.runtime.MessageSender) {
 async function notify(type: 'clear' | 'settings' | 'revoke', site?: Site) {
   // Once permission is gone, URL filtering cannot find previously injected X tabs.
   // A revoke signal contains no settings or browsing data.
-  const url = site === 'x' ? xOrigin : site === 'youtube' ? youtubeOrigin : [youtubeOrigin, xOrigin]
+  const url = site === 'x' ? xOrigin : site === 'youtube' ? youtubeOrigins : [...youtubeOrigins, xOrigin]
   const tabs = await api.tabs.query(type === 'revoke' ? {} : { url })
   await Promise.all(tabs.map(tab => {
     if (tab.id == null || tab.discarded) return

@@ -21,6 +21,17 @@ Disable any older Label Peek extension or userscript. Reload open YouTube tabs a
 
 On macOS, press **Command + Shift + G** in the Firefox file picker and paste the absolute path to the built manifest. For an already loaded extension, use **Reload** in **This Firefox** and refresh the website tabs.
 
+## Test on iPhone and iPad
+
+The Safari build includes both `m.youtube.com` and `www.youtube.com`. Use Safari for YouTube and, optionally, X. The extension only runs on web pages. A link that opens a native app leaves the extension's scope.
+
+1. On a Mac with full Xcode selected and an iOS Simulator runtime installed, install the dependencies as above. Run `pnpm build:ios`. The script generates a fresh Xcode project and builds an unsigned simulator app under `dist/ios.*`. It prints both paths. The Safari ZIP alone cannot be installed on iOS.
+2. Boot an iPhone or iPad in Simulator. Run `xcrun simctl install booted "/path/to/Label Peek.app"` with the printed app path. For a physical device, open the printed Xcode project, select your signing team on both targets, choose your device and run the app. Set `BUNDLE_ID` before building to override the development identifier `com.suicalondon.labelpeek`. Keep signing changes outside the generated directory if you need to reuse them.
+3. In Settings → Apps → Safari → Extensions, enable Label Peek and allow the YouTube sites. Allow X only if you enable it in Label Peek. Open Safari's page menu to change settings. Use the up and down controls to reorder labels on touchscreens.
+4. Test search, a channel page and Shorts on the mobile site. Confirm that labels stay on the thumbnail after rotating and scrolling. Check a matching X preview in another Safari tab, with YouTube still open. Also test denied site access and private browsing.
+
+The PR workflow checks an unsigned simulator build. It does not sign, upload or submit an app. See [Apple's packaging guide](https://developer.apple.com/documentation/safariservices/packaging-a-web-extension-for-safari) for Xcode requirements.
+
 ## Choose your labels
 
 Open **Label Peek** in the toolbar and select YouTube or X. Use the site switch to enable labels. Check the labels you want, then drag rows to set their order. Keyboard users can tab to the move buttons.

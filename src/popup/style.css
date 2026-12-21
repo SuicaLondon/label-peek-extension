@@ -207,3 +207,24 @@ footer button:hover { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition: none !important; }
 }
+
+body.touch {
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+  main { padding: 0 12px env(safe-area-inset-bottom); }
+  h1 { font-size: 16px; gap: 5px; }
+  [role=tablist] { gap: 2px; }
+  #x { width: 44px; }
+  li { height: auto; min-height: 48px; gap: 6px; cursor: auto; }
+  li label { min-height: 44px; gap: 6px; font-size: 13px; }
+  .grip { display: none; }
+  li .moves { opacity: 1; }
+  .moves button, footer button { min-width: 44px; height: 44px; }
+  li input { width: 22px; height: 22px; margin: 0; }
+  #layout { grid-template-columns: 3fr 2fr; gap: 10px; }
+  .style { grid-column: 1 / -1; }
+  .style > svg { bottom: 14px; }
+  select, .segments { height: 44px; font-size: 16px; }
+  .segments span { height: 40px; }
+}

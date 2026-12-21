@@ -1,11 +1,14 @@
 export const selector = [
   'a#thumbnail', 'a.ytLockupViewModelContentImage',
   'a.yt-lockup-view-model__content-image', 'a.yt-lockup-view-model-wiz__content-image',
-  'a.shortsLockupViewModelHostEndpoint', 'a.reel-item-endpoint',
+  'a.shortsLockupViewModelHostEndpoint:not(.shortsLockupViewModelHostOutsideMetadataEndpoint)', 'a.reel-item-endpoint',
+  'a.media-item-thumbnail-container', 'a.YtmCompactMediaItemImage',
   'ytd-playlist-panel-video-renderer a#wc-endpoint',
 ].join(',')
 
 const excluded = [
+  'ytm-ad-slot-renderer', 'ytm-promoted-video-renderer', 'ytm-promoted-sparkles-web-renderer',
+  'ytm-compact-playlist-renderer', 'ytm-playlist-renderer', 'ytm-radio-renderer', 'ytm-compact-radio-renderer',
   'ytd-ad-slot-renderer', 'ytd-in-feed-ad-layout-renderer', 'ytd-display-ad-renderer',
   'ytd-promoted-video-renderer', 'ytd-compact-promoted-video-renderer', 'ytd-promoted-sparkles-web-renderer',
   'ytd-radio-renderer', 'ytd-compact-radio-renderer', 'ytd-grid-radio-renderer',

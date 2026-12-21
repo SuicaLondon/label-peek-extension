@@ -21,7 +21,10 @@ async function background() {
   const contains = vi.fn(async () => true)
   const send = vi.fn(async (_tab: number, message: { type: string; relay?: number }): Promise<Reply | boolean | null> =>
     message.type !== 'lookup' ? true : { results: { paid: true } })
-  const runtime = { id: 'label-peek', onMessage: event(), onInstalled: event(), onStartup: event() }
+  const runtime = {
+    getManifest: () => ({ content_scripts: [{ matches: ['https://www.youtube.com/*'] }] }),
+    id: 'label-peek', onMessage: event(), onInstalled: event(), onStartup: event(),
+  }
   const onRemoved = event()
   const onChanged = event()
   vi.stubGlobal('chrome', {

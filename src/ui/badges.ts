@@ -15,6 +15,7 @@ function hideTooltip() {
 
 // Hit-test the badges without taking pointer events away from the underlying card.
 function hover(event: PointerEvent) {
+  if (event.pointerType === 'touch') return
   const host = event.currentTarget as HTMLElement
   const target = [...host.querySelectorAll<HTMLElement>('.lp-badge')].find(el => {
     const r = el.getBoundingClientRect()

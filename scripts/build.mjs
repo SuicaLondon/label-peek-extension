@@ -46,6 +46,13 @@ for (const target of ['chrome', 'firefox', 'safari']) {
   } else {
     manifest.background = { service_worker: 'background.js' }
   }
+  if (target === 'safari') {
+    const mobile = 'https://m.youtube.com/*'
+    manifest.host_permissions = [...base.host_permissions, mobile]
+    manifest.content_scripts = base.content_scripts.map(script => ({
+      ...script, matches: [...script.matches, mobile]
+    }))
+  }
   if (target === 'firefox') {
     manifest.browser_specific_settings = {
       gecko: {
