@@ -1,0 +1,118 @@
+[data-lp-anchor] { position: relative !important; }
+
+.lp-badges {
+  --lp-inset: 6px;
+  --lp-backdrop: rgb(0 0 0 / 70%);
+  display: flex;
+  position: absolute;
+  top: var(--lp-inset);
+  left: var(--lp-inset);
+  max-width: calc(100% - 12px);
+  max-height: calc(100% - 12px);
+  box-sizing: border-box;
+  flex-flow: row wrap;
+  align-items: flex-start;
+  gap: 3px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 4;
+  direction: ltr;
+}
+.lp-badges[data-direction=vertical] { flex-direction: column; gap: 1px; }
+.lp-badges[data-direction=vertical] .lp-badge { height: 18px; }
+.lp-badges[data-position=top-right] {
+  left: auto;
+  right: var(--lp-inset);
+  justify-content: flex-end;
+  max-height: calc(100% - 34px);
+}
+.lp-badges[data-direction=vertical][data-position=top-right] { flex-wrap: wrap-reverse; }
+.lp-badges[data-position=bottom-left] { top: auto; bottom: var(--lp-inset); max-width: calc(100% - 68px); }
+
+:is(a, ytd-thumbnail, #thumbnail-container):has(.ytThumbnailOverlayBadgeViewModelTopStart, .shortsLockupViewModelHostBadge) > .lp-badges[data-position=top-left] {
+  top: 32px;
+  max-height: calc(100% - 38px);
+}
+:is(a, ytd-thumbnail, #thumbnail-container):has(.ytThumbnailOverlayBadgeViewModelTopStart:is(.ytThumbnailOverlayBadgeViewModelMedium, .ytThumbnailOverlayBadgeViewModelSmall)) > .lp-badges[data-position=top-left] {
+  top: 28px;
+  left: 4px;
+}
+
+.lp-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  height: 20px;
+  white-space: nowrap;
+  padding: 0 5px;
+  color: #fff;
+  background: var(--lp-backdrop);
+  border-radius: 4px;
+  font: 600 12px/1 Roboto, Arial, sans-serif;
+  letter-spacing: normal;
+  pointer-events: none;
+}
+.lp-badge svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  fill: none;
+  pointer-events: none;
+}
+.lp-badge[data-label=dubbed] svg { width: 14px; }
+.lp-badges[data-style=icon-text] .lp-badge { gap: 3px; }
+.lp-badges[data-style=icon-text] .lp-badge svg { width: 13px; height: 13px; }
+
+/* A group of symbols shares one quiet background like the video duration. */
+.lp-badges:is([data-style=icon], [data-style=emoji]) {
+  background: var(--lp-backdrop);
+  border-radius: 4px;
+  gap: 0;
+  padding: 0 2px;
+}
+.lp-badges:is([data-style=icon], [data-style=emoji]) .lp-badge {
+  background: none;
+  width: 20px;
+  padding: 0;
+  font-size: 13px;
+}
+.lp-badges:is([data-style=icon], [data-style=emoji]) .lp-badge[data-label=language] {
+  width: auto;
+  min-width: 20px;
+  padding: 0 3px;
+  font-size: 11px;
+  font-weight: 700;
+}
+/* Leave room for the duration on small playlist thumbnails. */
+.lp-badges.lp-compact[data-style=icon] {
+  --lp-inset: 4px;
+  padding: 0;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+}
+.lp-badges.lp-compact[data-position=bottom-left] { bottom: 26px; }
+.lp-badges.lp-compact[data-style=icon] .lp-badge { width: 14px; height: 14px; }
+.lp-badges.lp-compact .lp-badge svg { width: 12px; height: 12px; }
+.lp-badges.lp-compact[data-style=icon] .lp-badge[data-label=language] {
+  min-width: 14px;
+  padding: 0 1px;
+  font-size: 9px;
+}
+:is(a, ytd-thumbnail, #thumbnail-container):has(.ytThumbnailOverlayBadgeViewModelTopStart, .shortsLockupViewModelHostBadge) > .lp-badges.lp-compact[data-style=icon] {
+  inset: auto auto 3px 4px;
+  max-height: calc(100% - 28px);
+  max-width: calc(100% - 58px);
+}
+.lp-tooltip {
+  position: fixed;
+  z-index: 2147483647;
+  pointer-events: none;
+  padding: 6px 9px;
+  color: white;
+  background: rgb(24 24 24 / 96%);
+  font: 500 12px/1.4 system-ui, sans-serif;
+  border-radius: 5px;
+  white-space: nowrap;
+}

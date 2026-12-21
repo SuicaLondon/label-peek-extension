@@ -1,0 +1,7 @@
+{
+  "ai": { "short": "AI", "full": "使用 AI 製作" },
+  "paid": { "short": "業配", "full": "含付費宣傳" },
+  "dubbed": { "short": "配音", "full": "自動配音" },
+  "camera": { "short": "相機", "full": "以相機拍成" },
+  "language": { "full": "原始語言" }
+}

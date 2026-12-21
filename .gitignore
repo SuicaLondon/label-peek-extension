@@ -1,0 +1,17 @@
+.DS_Store
+node_modules/
+dist/
+test-results/
+playwright-report/
+.work/
+.impeccable/
+.pnpm-store/
+.env
+.env.*
+!.env.example
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+*.mobileprovision

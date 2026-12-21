@@ -1,0 +1,52 @@
+export const selector = [
+  'a#thumbnail', 'a.ytLockupViewModelContentImage',
+  'a.yt-lockup-view-model__content-image', 'a.yt-lockup-view-model-wiz__content-image',
+  'a.shortsLockupViewModelHostEndpoint', 'a.reel-item-endpoint',
+  'ytd-playlist-panel-video-renderer a#wc-endpoint',
+].join(',')
+
+const excluded = [
+  'ytd-ad-slot-renderer', 'ytd-in-feed-ad-layout-renderer', 'ytd-display-ad-renderer',
+  'ytd-promoted-video-renderer', 'ytd-compact-promoted-video-renderer', 'ytd-promoted-sparkles-web-renderer',
+  'ytd-radio-renderer', 'ytd-compact-radio-renderer', 'ytd-grid-radio-renderer',
+  'ytd-playlist-renderer', 'ytd-grid-playlist-renderer', 'ytd-compact-playlist-renderer',
+].join(',')
+
+export function videoId(url: string): string | null {
+  const raw = url.trim()
+  if (!raw || /[\s\\…]|\.\.\.|%e2%80%a6/i.test(raw)) return null
+  let parsed: URL
+  try {
+    // X sometimes displays a full destination without its scheme.
+    parsed = new URL(/^(?:https?:)?\/\//i.test(raw) ? raw : 'https://' + raw, 'https://www.youtube.com')
+  } catch {
+    return null
+  }
+  const { protocol, hostname, port, username, password, pathname, searchParams } = parsed
+  if (!/^https?:$/.test(protocol) || port || username || password) return null
+
+  if (hostname === 'youtu.be' || hostname === 'www.youtu.be') {
+    return pathname.match(/^\/([\w-]{11})\/?$/)?.[1] ?? null
+  }
+  if (/^(?:www\.)?youtube-nocookie\.com$/.test(hostname)) {
+    return pathname.match(/^\/embed\/([\w-]{11})\/?$/)?.[1] ?? null
+  }
+  if (!/^(?:(?:www|m|music)\.)?youtube\.com$/.test(hostname)) return null
+  if (pathname === '/watch') {
+    const ids = searchParams.getAll('v')
+    return ids.length === 1 && /^[\w-]{11}$/.test(ids[0]) ? ids[0] : null
+  }
+  return pathname.match(/^\/(?:shorts|live|embed|v)\/([\w-]{11})\/?$/)?.[1] ?? null
+}
+
+export function match(card: HTMLElement) {
+  // Individual music videos can also have list=RD and start_radio=1.
+  if (card.closest(excluded) || card.querySelector('yt-collection-thumbnail-view-model, ytd-thumbnail-overlay-side-panel-renderer')) return null
+  const href = card.getAttribute('href')
+  if (!href) return null
+  const id = videoId(/^\/(?!\/)/.test(href) ? 'https://www.youtube.com' + href : href)
+  const host = card.id === 'wc-endpoint'
+    ? card.querySelector<HTMLElement>('ytd-thumbnail, #thumbnail-container') ?? card
+    : card
+  return id ? { id, host } : null
+}

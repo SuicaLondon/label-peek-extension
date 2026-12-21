@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Label Peek</title>
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./index.ts"></script>
+  </head>
+  <body>
+    <main inert>
+      <header>
+        <h1>
+          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <path fill="#171717" d="M2 8a4 4 0 0 1 4-4h13c1.7 0 2.8.6 3.9 1.9l7 8.1a3 3 0 0 1 0 4l-7 8.1A5 5 0 0 1 19 28H6a4 4 0 0 1-4-4Z"/>
+            <path fill="white" d="M10 10.7a.9.9 0 0 1 1.4-.8l9.1 5.3a.93.93 0 0 1 0 1.6l-9.1 5.3a.9.9 0 0 1-1.4-.8Z"/>
+          </svg>
+          Label Peek <small id="version"></small>
+        </h1>
+        <div role="tablist">
+          <button id="youtube" role="tab" aria-controls="preferences" aria-selected="true">
+            <svg viewBox="0 0 20 14" aria-hidden="true">
+              <rect width="20" height="14" rx="4" fill="#ef263a"/>
+              <path d="M8 4 13.2 7 8 10Z" fill="white"/>
+            </svg>
+            YouTube
+          </button>
+          <button id="x" role="tab" aria-controls="preferences" aria-selected="false" tabindex="-1" aria-label="X">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path fill="currentColor" fill-rule="evenodd" d="M1 1h4.4l3.6 5 4.3-5H15L9.8 7.1 15.5 15H11L7 9.4 2.2 15H.5l5.7-6.7ZM3.3 2.2l8.3 11.6h1.6L4.8 2.2Z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <section id="preferences" role="tabpanel" aria-labelledby="youtube">
+        <label class="site">
+          <span id="site-title"></span>
+          <input id="enabled" type="checkbox" role="switch">
+        </label>
+        <p id="notice" hidden></p>
+        <ul id="labels"></ul>
+        <div id="layout">
+          <label class="style">
+            <span id="style-title"></span>
+            <select name="style" id="style"></select>
+            <svg class="line" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+          </label>
+        </div>
+        <div class="frame">
+          <div id="preview" role="group"></div>
+          <span class="time" aria-hidden="true">4:28</span>
+        </div>
+      </section>
+      <footer>
+        <button id="reset">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3v5h5M3.4 7.7a7 7 0 1 1 .6 6.1"/></svg>
+          <span></span>
+        </button>
+        <button id="clear">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5h15M7 5V2.5h6V5M4.5 5l1 12.5h9l1-12.5M8 8.5l.3 5.5M12 8.5l-.3 5.5"/></svg>
+          <span></span>
+        </button>
+      </footer>
+    </main>
+    <div id="status" role="status"></div>
+  </body>
+</html>
