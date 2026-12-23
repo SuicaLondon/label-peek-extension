@@ -24,36 +24,10 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm check
 
-  # Use the self-hosted Mac when it is online and idle, otherwise a GitHub one.
-  # The built-in token cannot list runners, so this needs a RUNNER_STATUS_TOKEN
-  # secret with read access to this repository's administration settings.
-  # Forks never get secrets and never use the self-hosted Mac.
-  runner:
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions: {}
-    outputs:
-      ios: ${{ steps.pick.outputs.ios }}
-    steps:
-      - id: pick
-        env:
-          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
-          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-        run: |
-          ios='"macos-15"'
-          if [ "$SAME_REPO" = true ] && [ -n "$GH_TOKEN" ]; then
-            free=$(gh api "repos/$GITHUB_REPOSITORY/actions/runners" --jq '[.runners[]
-              | select(.status == "online" and (.busy | not))
-              | select([.labels[].name] | contains(["self-hosted", "macOS", "ARM64"]))] | length') ||
-              { echo '::warning::Could not read the runner status. Check RUNNER_STATUS_TOKEN.'; free=0; }
-            if [ "$free" -gt 0 ]; then ios='["self-hosted", "macOS", "ARM64"]'; fi
-          fi
-          echo "Using $ios"
-          echo "ios=$ios" >> "$GITHUB_OUTPUT"
-
+  # Runs on the self-hosted Mac. While it is off, set the repository variable
+  # IOS_RUNNER to github. Forks always use a GitHub-hosted Mac.
   ios:
-    needs: runner
-    runs-on: ${{ fromJSON(needs.runner.outputs.ios) }}
+    runs-on: ${{ fromJSON((github.event.pull_request.head.repo.full_name != github.repository || vars.IOS_RUNNER == 'github') && '"macos-15"' || '["self-hosted", "macOS", "ARM64"]') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
