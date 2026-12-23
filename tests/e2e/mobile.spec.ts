@@ -77,6 +77,8 @@ for (const site of ['youtube', 'x'] as const) {
           [site]: { enabled: true, labels, order: labels, style: 'icon-text', position: 'top-left', direction: 'horizontal' },
         })
       }, { id, site, labels })
+      // Stopping the background too early would leave X without its content script.
+      if (site === 'x') await expect.poll(() => popup.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).length)).toBe(1)
       // Restart the background so that it reads the prepared results.
       const worker = context.serviceWorkers()[0]
       const session = await context.newCDPSession(popup)
