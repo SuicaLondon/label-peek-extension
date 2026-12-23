@@ -1,6 +1,14 @@
 import type { Group, Provider, Results } from '../providers/types'
 import { Throttled, groups } from '../providers/types'
 
+// Phones freeze background tabs, and a frozen tab never answers.
+export function within<T>(ms: number, work: Promise<T>): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(undefined), ms)
+    work.then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+}
+
 // Requests relayed from X share the YouTube tab's two network slots.
 export class Requests {
   private active = 0

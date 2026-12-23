@@ -1,6 +1,7 @@
 import { webext as api, xOrigin } from '../webext'
 import { defaults, load, save, type Label, type Site, type Preferences } from '../settings'
 import { DisclosureCache, type Reply } from '../core/cache'
+import { within } from '../core/requests'
 import { isMessagePath, siteFor } from '../core/sites'
 import { groups, Throttled, type Group, type Results } from '../providers/types'
 import { provider } from '../providers'
@@ -22,8 +23,30 @@ const relays = new Map<number, { tabId: number; allowed: () => Promise<boolean> 
 type Query = { type: 'check'; id: string; group: Group }
 type Lookup = Query & { wanted: Label[] }
 
+// Safari never answers a message whose page was reloaded. Without this, one lost
+// lookup would block every later check of the same video.
+const waiting = new Map<number, Set<() => void>>()
+function untilReload<T>(tabId: number, work: Promise<T>): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const cancel = () => resolve(undefined)
+    const cancels = waiting.get(tabId) ?? new Set()
+    waiting.set(tabId, cancels.add(cancel))
+    work.then(resolve, reject).finally(() => {
+      cancels.delete(cancel)
+      if (!cancels.size && waiting.get(tabId) === cancels) waiting.delete(tabId)
+    })
+  })
+}
+function pageLoaded(tabId: number) {
+  const cancels = waiting.get(tabId)
+  waiting.delete(tabId)
+  cancels?.forEach(cancel => cancel())
+}
+
 async function fromTab(tabId: number, query: Lookup, relay?: number): Promise<Results | undefined> {
-  const reply: Reply | null = await api.tabs.sendMessage(tabId, { ...query, type: 'lookup', relay }, { frameId: 0 }).catch(() => null)
+  // Leaves room for a queued request.
+  const reply: Reply | null | undefined = await within(30_000, untilReload(tabId,
+    api.tabs.sendMessage(tabId, { ...query, type: 'lookup', relay }, { frameId: 0 }).catch(() => null)))
   if (reply?.pauseUntil) throw new Throttled(reply.pauseUntil)
   return reply?.results
 }
@@ -57,18 +80,25 @@ async function requestFromX(tabId: number, query: Lookup, incognito: boolean, re
   const yt = await load('youtube')
   const tabs = yt.enabled && yt.labels.length ? await api.tabs.query({ url: youtubeOrigins }) : []
   const candidates = tabs.filter(tab => tab.id != null && !tab.discarded && tab.incognito === incognito)
-  const candidate = candidates.find(tab => tab.status === 'complete') ?? candidates[0]
-  if (candidate?.id == null) {
+  if (!candidates.length) {
     if (await allowed()) return provider.lookup(query.id, query.group, query.wanted)
     return
   }
-  if (!await prepareRelay(candidate.id) || !await allowed()) return
+  candidates.sort((a, b) => Number(b.status === 'complete') - Number(a.status === 'complete'))
+  let tab: number | undefined
+  for (const candidate of candidates.slice(0, 3)) {
+    if (await within(3000, prepareRelay(candidate.id!))) {
+      tab = candidate.id
+      break
+    }
+  }
+  if (tab == null || !await allowed()) return
 
   // Keep the source tab and preferences in the background.
   const relay = ++nextRelay
-  relays.set(relay, { tabId: candidate.id, allowed })
+  relays.set(relay, { tabId: tab, allowed })
   try {
-    return await fromTab(candidate.id, query, relay)
+    return await fromTab(tab, query, relay)
   } finally {
     relays.delete(relay)
   }
@@ -135,6 +165,7 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
     if (!relay || relay.tabId !== sender.tab?.id) return
     relay.allowed().then(respond, () => respond(false))
   } else if (message?.type === 'settings' && site && sender.tab && sender.frameId === 0) {
+    if (message.loaded && sender.tab.id != null) pageLoaded(sender.tab.id)
     load(site).then(respond, () => respond(null))
   } else if (message?.type === 'check') {
     check(message, sender).then(respond, () => respond(null))
@@ -142,9 +173,16 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
   return true
 })
 
-api.windows?.onRemoved.addListener(async () => {
-  if (!(await api.windows.getAll()).some(window => window.incognito)) await privateCache.clear()
-})
+if (api.windows?.onRemoved) {
+  api.windows.onRemoved.addListener(async () => {
+    if (!(await api.windows.getAll()).some(window => window.incognito)) await privateCache.clear()
+  })
+} else {
+  // Mobile browsers report closed tabs but not closed windows.
+  api.tabs.onRemoved.addListener(async closed => {
+    if (!(await api.tabs.query({})).some(tab => tab.incognito && tab.id !== closed)) await privateCache.clear()
+  })
+}
 
 async function syncX() {
   const prefs = await load('x')

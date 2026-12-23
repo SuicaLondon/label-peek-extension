@@ -1,6 +1,6 @@
 import { webext as api } from '../webext'
 import { defaults, type Label, type Preferences, type Site } from '../settings'
-import { Requests } from '../core/requests'
+import { Requests, within } from '../core/requests'
 import { groups, Throttled, type Group, type Results } from '../providers/types'
 import type { Reply } from '../core/cache'
 import { provider } from '../providers'
@@ -105,7 +105,8 @@ function start(site: Site) {
         check.next = Infinity
         video.checks.set(group, check)
         active++
-        api.runtime.sendMessage({ type: 'check', id, group }).then((reply?: Reply) => {
+        // A lost reply must not hold one of the two slots forever.
+        within<Reply | undefined>(45_000, api.runtime.sendMessage({ type: 'check', id, group })).then(reply => {
           if (!reply) return
           Object.assign(video.results, reply.results)
           if (reply.expiresAt) check.expires = reply.expiresAt
@@ -168,9 +169,9 @@ function start(site: Site) {
     schedule()
   }
 
-  function loadSettings() {
+  function loadSettings(loaded = false) {
     const revision = ++settingsRevision
-    return api.runtime.sendMessage({ type: 'settings' }).then((next?: Preferences) => {
+    return api.runtime.sendMessage({ type: 'settings', loaded }).then((next?: Preferences) => {
       if (revision === settingsRevision && next) apply(next)
     }).catch(() => {})
   }
@@ -239,7 +240,7 @@ function start(site: Site) {
   document.addEventListener('visibilitychange', schedule)
   window.addEventListener('resize', schedule)
   window.addEventListener('popstate', schedule)
-  const initialSettings = loadSettings()
+  const initialSettings = loadSettings(true)
 }
 
 // A grant may inject into an X tab that already has a registered script.

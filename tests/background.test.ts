@@ -6,7 +6,7 @@ const id = 'abcdefghijk'
 const event = () => ({ addListener: vi.fn() })
 
 // Use the actual background message handler with a mock browser and no network.
-async function background() {
+async function background(mobile = false) {
   vi.resetModules()
   const prefs = { youtube: defaults('youtube'), x: defaults('x') }
   prefs.youtube.labels = ['paid']
@@ -22,15 +22,16 @@ async function background() {
   const send = vi.fn(async (_tab: number, message: { type: string; relay?: number }): Promise<Reply | boolean | null> =>
     message.type !== 'lookup' ? true : { results: { paid: true } })
   const runtime = {
-    getManifest: () => ({ content_scripts: [{ matches: ['https://www.youtube.com/*'] }] }),
+    getManifest: () => ({ content_scripts: [{ matches: ['https://www.youtube.com/*', ...mobile ? ['https://m.youtube.com/*'] : []] }] }),
     id: 'label-peek', onMessage: event(), onInstalled: event(), onStartup: event(),
   }
   const onRemoved = event()
+  const query = vi.fn(async (_filter: chrome.tabs.QueryInfo): Promise<Partial<chrome.tabs.Tab>[]> => [{ id: 1, incognito: false }])
   const onChanged = event()
   vi.stubGlobal('chrome', {
     runtime, permissions: { contains, onRemoved: event() },
-    tabs: { sendMessage: send, query: async () => [{ id: 1, incognito: false }] },
-    windows: { onRemoved, getAll: async () => [] },
+    tabs: { sendMessage: send, query, onRemoved: mobile ? onRemoved : event() },
+    windows: mobile ? undefined : { onRemoved, getAll: async () => [] },
     storage: { local, onChanged },
   })
   vi.stubGlobal('fetch', vi.fn(() => { throw new Error('Unexpected fetch') }))
@@ -42,7 +43,11 @@ async function background() {
     const sender = { id: runtime.id, tab, frameId: 0, url }
     return new Promise<Reply | undefined>(resolve => listener({ type: 'check', id, group: 'player' }, sender, resolve))
   }
-  const closePrivateWindow = () => onRemoved.addListener.mock.calls[0][0]()
+  function reload(tabId: number) {
+    const sender = { id: runtime.id, tab: { id: tabId }, frameId: 0, url: 'https://www.youtube.com/' }
+    return new Promise(resolve => listener({ type: 'settings', loaded: true }, sender, resolve))
+  }
+  const closePrivateWindow = () => onRemoved.addListener.mock.calls[0][0](2)
   function changeSettings(site: Site, next: Partial<typeof prefs.x>) {
     const oldValue = prefs[site]
     prefs[site] = { ...oldValue, ...next }
@@ -52,10 +57,11 @@ async function background() {
     const sender = { id: runtime.id, frameId: 0, url: 'https://www.youtube.com/', tab: { id: 1 } }
     return new Promise<boolean>(resolve => listener({ type: 'authorize', relay }, sender, resolve))
   }
-  return { prefs, check, local, send, contains, closePrivateWindow, changeSettings, authorize }
+  return { prefs, check, local, send, query, contains, closePrivateWindow, changeSettings, authorize, reload }
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -144,4 +150,58 @@ it('keeps a valid result during a display-only preference change', async () => {
     return { results: { paid: true } }
   })
   expect((await check('youtube'))?.results).toEqual({ paid: true })
+})
+
+it('forgets private results when the last private tab closes on a phone', async () => {
+  const { check, send, query, closePrivateWindow } = await background(true)
+  await check('youtube', true)
+  query.mockResolvedValueOnce([{ id: 2, incognito: true }, { id: 5, incognito: true }])
+  await closePrivateWindow()
+  await check('youtube', true)
+  expect(send).toHaveBeenCalledTimes(1)
+  query.mockResolvedValueOnce([{ id: 2, incognito: true }])
+  await closePrivateWindow()
+  await check('youtube', true)
+  expect(send).toHaveBeenCalledTimes(2)
+})
+
+it('skips a frozen YouTube tab and relays an X lookup through the next one', async () => {
+  vi.useFakeTimers()
+  const { check, send, query } = await background(true)
+  query.mockResolvedValue([{ id: 7, incognito: false }, { id: 8, incognito: false }])
+  send.mockImplementation((tab, message) => tab === 7 ? new Promise(() => {})
+    : Promise.resolve(message.type === 'lookup' ? { results: { language: 'fr' } } : true))
+  const reply = check('x')
+  await vi.advanceTimersByTimeAsync(3000)
+  expect((await reply)?.results).toEqual({ language: 'fr' })
+  expect(query).toHaveBeenCalledWith({ url: ['https://www.youtube.com/*', 'https://m.youtube.com/*'] })
+  expect(send.mock.calls.filter(([, message]) => message.type === 'lookup').map(([tab]) => tab)).toEqual([8])
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('gives up when a YouTube tab freezes during an X lookup and revokes its authorization', async () => {
+  vi.useFakeTimers()
+  const { check, send, authorize } = await background(true)
+  let relay = 0
+  send.mockImplementation((_tab, message) => {
+    if (message.type !== 'lookup') return Promise.resolve(true)
+    relay = message.relay!
+    return new Promise(() => {})
+  })
+  const reply = check('x')
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect((await reply)?.results).toEqual({})
+  void authorize(relay).then(() => { throw new Error('Expired relay was authorized') })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(send.mock.calls.filter(([, message]) => message.type === 'eligible')).toHaveLength(1)
+})
+
+it('checks a video again when the page reloads during a lookup', async () => {
+  const { check, send, reload } = await background()
+  send.mockReturnValueOnce(new Promise(() => {}))
+  const lost = check('youtube')
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+  await reload(1)
+  expect((await check('youtube'))?.results).toEqual({ paid: true })
+  expect((await lost)?.results).toEqual({})
 })

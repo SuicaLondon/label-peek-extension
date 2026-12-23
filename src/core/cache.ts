@@ -150,7 +150,9 @@ export class DisclosureCache {
       }
     }
     // An opted-out or cancelled lookup must not create even a failed cache entry.
-    if (!fresh || generation !== this.generation) return { results: {} }
+    if (generation !== this.generation) return { results: {} }
+    // Keep showing what is already known and let the page ask again later.
+    if (!fresh) return { ...read(this.entries.get(key) ?? {}, labels), pauseUntil: Date.now() + minute }
 
     const at = Date.now()
     const entry = this.entries.get(key) ?? {}
