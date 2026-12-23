@@ -67,7 +67,7 @@ for (const site of ['youtube', 'x'] as const) {
   test.describe('placement', () => {
     test.use({ grantX: true })
 
-    test(`every position on ${site} keeps a margin and covers nothing`, async ({ context, page, extensionId }) => {
+    for (const position of ['top-left', 'top-right', 'bottom-left']) test(`${position} on ${site} keeps a margin and covers nothing`, async ({ context, page, extensionId }) => {
       const popup = await context.newPage()
       await popup.goto(`chrome-extension://${extensionId}/index.html`)
       await popup.evaluate(({ id, site, labels }) => {
@@ -89,41 +89,39 @@ for (const site of ['youtube', 'x'] as const) {
         <meta name="viewport" content="width=device-width"><style>body { margin: 0 } a { display: block } .cell { display: block; position: relative; margin-bottom: 12px }</style>
         ${previews[site]}<nav style="position:fixed;left:0;right:0;top:0;height:150px;background:#fff;display:none"></nav>` }))
       await page.setViewportSize({ width: 360, height: 900 })
+      // Chromium slows down animation frames in a tab behind another one.
+      await page.bringToFront()
       await page.goto(url)
       await expect(page.locator('.lp-badge')).toHaveCount(15)
-      for (const position of ['top-left', 'top-right', 'bottom-left']) {
-        for (const direction of ['horizontal', 'vertical']) {
-          for (const style of ['icon-text', 'icon', 'text', 'emoji', 'both']) {
-            await popup.evaluate(value => chrome.storage.local.set(value), { [site]: { enabled: true, labels, order: labels, style, position, direction } })
-            await expect(page.locator(`.lp-badges[data-position=${position}]:is([data-style=${style}][data-direction=${direction}], .lp-compact)`)).toHaveCount(3)
-            await expect.poll(() => page.evaluate(() => {
-              const taken = [...document.querySelectorAll('.taken')].map(el => el.getBoundingClientRect())
-              return [...document.querySelectorAll('.lp-badge')].filter(badge => {
-                const r = badge.getBoundingClientRect()
-                const box = badge.parentElement!.parentElement!.getBoundingClientRect()
-                const inside = r.left >= box.left + 3 && r.top >= box.top + 3 && r.right <= box.right - 3 && r.bottom <= box.bottom - 3
-                return !inside || taken.some(t => r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top)
-              }).map(el => el.closest('.cell')!.firstElementChild!.className + ' ' + (el as HTMLElement).dataset.label)
-            }), [style, position, direction].join(' ')).toEqual([])
-          }
+      for (const direction of ['horizontal', 'vertical']) {
+        for (const style of ['icon-text', 'icon', 'text', 'emoji', 'both']) {
+          await popup.evaluate(value => chrome.storage.local.set(value), { [site]: { enabled: true, labels, order: labels, style, position, direction } })
+          await expect(page.locator(`.lp-badges[data-position=${position}]:is([data-style=${style}][data-direction=${direction}], .lp-compact)`)).toHaveCount(3)
+          await expect.poll(() => page.evaluate(() => {
+            const taken = [...document.querySelectorAll('.taken')].map(el => el.getBoundingClientRect())
+            return [...document.querySelectorAll('.lp-badge')].filter(badge => {
+              const r = badge.getBoundingClientRect()
+              const box = badge.parentElement!.parentElement!.getBoundingClientRect()
+              const inside = r.left >= box.left + 3 && r.top >= box.top + 3 && r.right <= box.right - 3 && r.bottom <= box.bottom - 3
+              return !inside || taken.some(t => r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top)
+            }).map(el => el.closest('.cell')!.firstElementChild!.className + ' ' + (el as HTMLElement).dataset.label)
+          }), [style, position, direction].join(' ')).toEqual([])
         }
       }
       if (site === 'x') {
         // One icon and a full row both clear the play button and the card's rounded corner.
         for (const shown of [['ai'], labels]) {
-          for (const position of ['top-left', 'top-right', 'bottom-left']) {
-            await popup.evaluate(value => chrome.storage.local.set(value), { x: { enabled: true, labels: shown, order: labels, style: 'icon', position, direction: 'horizontal' } })
-            const row = page.locator(`.lp-tiny[data-position=${position}]`)
-            await expect(row.locator('.lp-badge')).toHaveCount(shown.length)
-            expect(await row.evaluate(el => {
-              const r = el.getBoundingClientRect()
-              const box = el.parentElement!.getBoundingClientRect()
-              const mid = { x: box.left + 45, y: box.top + 45 }
-              const near = Math.hypot(mid.x - Math.max(r.left, Math.min(mid.x, r.right)), mid.y - Math.max(r.top, Math.min(mid.y, r.bottom)))
-              const corner = Math.hypot(Math.max(0, box.left + 16 - r.left), Math.max(0, box.top + 16 - r.top, r.bottom - box.bottom + 16))
-              return { play: near >= 29.5, corner: corner <= 16 }
-            }), [shown.length, position].join(' ')).toEqual({ play: true, corner: true })
-          }
+          await popup.evaluate(value => chrome.storage.local.set(value), { x: { enabled: true, labels: shown, order: labels, style: 'icon', position, direction: 'horizontal' } })
+          const row = page.locator(`.lp-tiny[data-position=${position}]`)
+          await expect(row.locator('.lp-badge')).toHaveCount(shown.length)
+          expect(await row.evaluate(el => {
+            const r = el.getBoundingClientRect()
+            const box = el.parentElement!.getBoundingClientRect()
+            const mid = { x: box.left + 45, y: box.top + 45 }
+            const near = Math.hypot(mid.x - Math.max(r.left, Math.min(mid.x, r.right)), mid.y - Math.max(r.top, Math.min(mid.y, r.bottom)))
+            const corner = Math.hypot(Math.max(0, box.left + 16 - r.left), Math.max(0, box.top + 16 - r.top, r.bottom - box.bottom + 16))
+            return { play: near >= 29.5, corner: corner <= 16 }
+          }), [shown.length, position].join(' ')).toEqual({ play: true, corner: true })
         }
       }
       // Site bars without a z-index of their own stay above the badges.
