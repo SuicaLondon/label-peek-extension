@@ -1,15 +1,21 @@
 export const selector = [
   'a#thumbnail', 'a.ytLockupViewModelContentImage',
   'a.yt-lockup-view-model__content-image', 'a.yt-lockup-view-model-wiz__content-image',
-  'a.shortsLockupViewModelHostEndpoint', 'a.reel-item-endpoint',
+  'a.shortsLockupViewModelHostEndpoint:not(.shortsLockupViewModelHostOutsideMetadataEndpoint)', 'a.reel-item-endpoint',
   'ytd-playlist-panel-video-renderer a#wc-endpoint',
+  // m.youtube.com
+  'a.media-item-thumbnail-container', 'a.YtmCompactMediaItemImage',
+  'ytm-channel-featured-video-renderer a:has(> ytm-thumbnail-cover)',
 ].join(',')
 
 const excluded = [
+  'ytm-ad-slot-renderer', 'ytm-promoted-video-renderer', 'ytm-promoted-sparkles-web-renderer',
+  'ytm-compact-playlist-renderer', 'ytm-playlist-renderer', 'ytm-radio-renderer', 'ytm-compact-radio-renderer',
   'ytd-ad-slot-renderer', 'ytd-in-feed-ad-layout-renderer', 'ytd-display-ad-renderer',
   'ytd-promoted-video-renderer', 'ytd-compact-promoted-video-renderer', 'ytd-promoted-sparkles-web-renderer',
   'ytd-radio-renderer', 'ytd-compact-radio-renderer', 'ytd-grid-radio-renderer',
   'ytd-playlist-renderer', 'ytd-grid-playlist-renderer', 'ytd-compact-playlist-renderer',
+  'ad-slot-renderer', 'ytm-companion-slot', 'ytm-companion-ad-renderer',
 ].join(',')
 
 export function videoId(url: string): string | null {
@@ -41,7 +47,7 @@ export function videoId(url: string): string | null {
 
 export function match(card: HTMLElement) {
   // Individual music videos can also have list=RD and start_radio=1.
-  if (card.closest(excluded) || card.querySelector('yt-collection-thumbnail-view-model, ytd-thumbnail-overlay-side-panel-renderer')) return null
+  if (card.closest(excluded) || card.querySelector('yt-collection-thumbnail-view-model, yt-collections-stack, ytd-thumbnail-overlay-side-panel-renderer')) return null
   const href = card.getAttribute('href')
   if (!href) return null
   const id = videoId(/^\/(?!\/)/.test(href) ? 'https://www.youtube.com' + href : href)

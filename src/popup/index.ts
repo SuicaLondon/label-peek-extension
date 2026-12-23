@@ -18,6 +18,8 @@ let site: Site = 'youtube'
 let messageTimer: number
 let previewTimer: number
 
+const touch = navigator.maxTouchPoints > 0
+document.body.classList.toggle('touch', touch)
 document.documentElement.lang = zh ? 'zh-Hant' : 'en'
 get('#version').textContent = webext.runtime.getManifest().version
 get('[role=tablist]').ariaLabel = t('Site')
@@ -159,7 +161,7 @@ function move(id: Label, to: number) {
 let dragged: Label | undefined
 for (const id of prefs.youtube.order) {
   const row = document.createElement('li')
-  row.draggable = true
+  row.draggable = !touch
   row.dataset.label = id
   row.innerHTML = `
     <span class="grip" aria-hidden="true" title="${t('Drag to reorder')}"></span>

@@ -44,11 +44,19 @@ for (const target of ['chrome', 'firefox', 'safari']) {
   if (target !== 'chrome') {
     await rm(path, { recursive: true, force: true })
     await cp(outDir, path, { recursive: true })
-    manifest.background = { scripts: ['background.js'], persistent: false }
+    manifest.background = { scripts: ['background.js'] }
   } else {
     manifest.background = { service_worker: 'background.js' }
   }
+  if (target === 'safari') {
+    const mobile = 'https://m.youtube.com/*'
+    manifest.host_permissions = [...base.host_permissions, mobile]
+    manifest.content_scripts = base.content_scripts.map(script => ({
+      ...script, matches: [...script.matches, mobile]
+    }))
+  }
   if (target === 'firefox') {
+    manifest.background.persistent = false
     manifest.browser_specific_settings = {
       gecko: {
         id: 'label-peek@local.invalid',

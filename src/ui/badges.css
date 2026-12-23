@@ -1,14 +1,19 @@
 [data-lp-anchor] { position: relative !important; }
+/* Keep badges below sticky headers, tab bars and menus. */
+[data-lp-host] { isolation: isolate; }
 
 .lp-badges {
-  --lp-inset: 6px;
+  --lp-inset: 8px;
+  /* Set by the script to step around titles and menus. */
+  --lp-x: 0px;
+  --lp-y: 0px;
   --lp-backdrop: rgb(0 0 0 / 70%);
   display: flex;
   position: absolute;
-  top: var(--lp-inset);
+  top: calc(var(--lp-inset) + var(--lp-y));
   left: var(--lp-inset);
-  max-width: calc(100% - 12px);
-  max-height: calc(100% - 12px);
+  max-width: calc(100% - 2 * var(--lp-inset) - var(--lp-x));
+  max-height: calc(100% - 2 * var(--lp-inset) - var(--lp-y));
   box-sizing: border-box;
   flex-flow: row wrap;
   align-items: flex-start;
@@ -22,12 +27,12 @@
 .lp-badges[data-direction=vertical] .lp-badge { height: 18px; }
 .lp-badges[data-position=top-right] {
   left: auto;
-  right: var(--lp-inset);
+  right: calc(var(--lp-inset) + var(--lp-x));
   justify-content: flex-end;
-  max-height: calc(100% - 34px);
+  max-height: calc(100% - 36px - var(--lp-y));
 }
 .lp-badges[data-direction=vertical][data-position=top-right] { flex-wrap: wrap-reverse; }
-.lp-badges[data-position=bottom-left] { top: auto; bottom: var(--lp-inset); max-width: calc(100% - 68px); }
+.lp-badges[data-position=bottom-left] { top: auto; bottom: calc(var(--lp-inset) + var(--lp-y)); max-width: calc(100% - 70px); }
 
 :is(a, ytd-thumbnail, #thumbnail-container):has(.ytThumbnailOverlayBadgeViewModelTopStart, .shortsLockupViewModelHostBadge) > .lp-badges[data-position=top-left] {
   top: 32px;
@@ -89,10 +94,10 @@
 .lp-badges.lp-compact[data-style=icon] {
   --lp-inset: 4px;
   padding: 0;
-  max-width: calc(100% - 8px);
+  max-width: calc(100% - 2 * var(--lp-inset) - var(--lp-x));
   overflow: hidden;
 }
-.lp-badges.lp-compact[data-position=bottom-left] { bottom: 26px; }
+.lp-badges.lp-compact[data-position=bottom-left] { bottom: calc(26px + var(--lp-y)); }
 .lp-badges.lp-compact[data-style=icon] .lp-badge { width: 14px; height: 14px; }
 .lp-badges.lp-compact .lp-badge svg { width: 12px; height: 12px; }
 .lp-badges.lp-compact[data-style=icon] .lp-badge[data-label=language] {
@@ -105,6 +110,17 @@
   max-height: calc(100% - 28px);
   max-width: calc(100% - 58px);
 }
+/* Shorts and X previews have no duration to leave room for. */
+:is(.shortsLockupViewModelHostEndpoint, article *, [data-testid="tweet"] *) > .lp-badges[data-position=bottom-left] {
+  bottom: calc(var(--lp-inset) + var(--lp-y));
+  max-width: calc(100% - 2 * var(--lp-inset));
+}
+/* Small square previews on X have a large play button and rounded corners.
+   One icon fits between them. More need the thin strip beside the button. */
+.lp-badges.lp-tiny[data-style=icon] { --lp-inset: 6px; }
+.lp-badges.lp-tiny:has(> :nth-child(2)) { margin: -3px 2px; }
+.lp-badges.lp-tiny[data-style=icon] .lp-badge { width: 12px; height: 12px; }
+.lp-badges.lp-tiny .lp-badge svg { width: 11px; height: 11px; }
 .lp-tooltip {
   position: fixed;
   z-index: 2147483647;

@@ -41,6 +41,9 @@ describe('YouTube video cards', () => {
     '<a class="shortsLockupViewModelHostEndpoint" href="/shorts/' + id + '"></a>',
     '<a class="yt-lockup-view-model-wiz__content-image" href="/live/' + id + '"></a>',
     '<ytd-playlist-video-renderer><a id="thumbnail" href="/watch?v=' + id + '&list=WL"></a></ytd-playlist-video-renderer>',
+    '<a class="media-item-thumbnail-container" href="/watch?v=' + id + '&pp=abc"></a>',
+    '<a class="YtmCompactMediaItemImage" href="/watch?v=' + id + '&list=PL1&index=2"></a>',
+    '<ytm-channel-featured-video-renderer><a href="/watch?v=' + id + '"><ytm-thumbnail-cover></ytm-thumbnail-cover></a></ytm-channel-featured-video-renderer>',
   ])('matches an individual video in %s', html => {
     const card = render(html, youtube.selector)
     expect(youtube.match(card)).toEqual({ id, host: card })
@@ -54,6 +57,17 @@ describe('YouTube video cards', () => {
   it.each(['ytd-ad-slot-renderer', 'ytd-radio-renderer', 'ytd-grid-playlist-renderer'])('skips %s', tag => {
     const card = render('<' + tag + '><a id="thumbnail" href="/watch?v=' + id + '"></a></' + tag + '>', youtube.selector)
     expect(youtube.match(card)).toBeNull()
+  })
+
+  it.each(['ad-slot-renderer', 'ytm-promoted-sparkles-web-renderer', 'ytm-compact-radio-renderer'])('skips %s on mobile', tag => {
+    const card = render('<' + tag + '><a class="media-item-thumbnail-container" href="/watch?v=' + id + '"></a></' + tag + '>', youtube.selector)
+    expect(youtube.match(card)).toBeNull()
+  })
+
+  it('leaves the title link under a Short alone', () => {
+    document.body.innerHTML = '<a class="shortsLockupViewModelHostEndpoint reel-item-endpoint" href="/shorts/' + id + '"></a>' +
+      '<a class="shortsLockupViewModelHostEndpoint shortsLockupViewModelHostOutsideMetadataEndpoint" href="/shorts/' + id + '"></a>'
+    expect(document.querySelectorAll(youtube.selector)).toHaveLength(1)
   })
 
   it('stops matching a recycled anchor when it becomes a collection cover', () => {
@@ -150,5 +164,27 @@ describe('X link previews', () => {
     expect(matched.id).toBe(id)
     matched.host.innerHTML = '<span class="lp-badges">Paid EN</span>'
     expect(twitter.match(card)).toEqual(matched)
+  })
+})
+
+describe('signed-out X players', () => {
+  const player = (text: string, domain = 'youtube.com') => '<article><div id="_r_1_-text">' + text + '</div>' +
+    '<div id="_r_1_-attachments"><button aria-label="Play Clip"><div class="media">' +
+    '<img src="https://pbs.twimg.com/card_img/1/a"></div><div><div>' + domain + '</div><div>Clip</div></div></button></div></article>'
+  const link = (video: string) => '<a href="https://t.co/a" title="https://youtu.be/' + video + '">youtu.be/' + video + '</a>'
+
+  it('uses the only YouTube address in the text of the same post', () => {
+    const card = render(player(link(id) + '<a href="/someone">@someone</a>'), twitter.selector)
+    expect(twitter.match(card)).toEqual({ id, host: document.querySelector('.media') })
+  })
+
+  it.each([
+    ['no address', player('New video')],
+    ['two videos', player(link(id) + link(other))],
+    ['a truncated address', player(link(id) + '<a href="https://t.co/b">youtube.com/watch?v=test…</a>')],
+    ['another site', player(link(id), 'ted.com')],
+    ['an address in a different post', '<article><div id="_r_2_-text">' + link(id) + '</div></article>' + player('')],
+  ])('skips a player with %s', (_name, html) => {
+    expect(twitter.match(render(html, twitter.selector))).toBeNull()
   })
 })

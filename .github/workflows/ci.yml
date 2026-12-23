@@ -23,3 +23,20 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm check
+
+  # Runs on the self-hosted Mac. While it is off, set the repository variable
+  # IOS_RUNNER to github. Forks always use a GitHub-hosted Mac.
+  ios:
+    runs-on: ${{ fromJSON((github.event.pull_request.head.repo.full_name != github.repository || vars.IOS_RUNNER == 'github') && '"macos-15"' || '["self-hosted", "macOS", "ARM64"]') }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build:ios

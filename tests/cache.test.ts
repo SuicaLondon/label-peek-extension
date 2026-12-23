@@ -34,6 +34,14 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('DisclosureCache', () => {
+  it('keeps known labels when a lookup for an added label gets no answer', async () => {
+    const cache = new DisclosureCache(storage().local)
+    await cache.check('one', 'disclosure', ['ai'], async () => ({ ai: true }))
+    const reply = await cache.check('one', 'disclosure', ['ai', 'camera'], async () => undefined)
+    expect(reply.results).toEqual({ ai: true })
+    expect(reply.pauseUntil).toBe(minute)
+  })
+
   it('joins in-flight checks by video and source across different site preferences', async () => {
     const { local } = storage()
     const cache = new DisclosureCache(local)

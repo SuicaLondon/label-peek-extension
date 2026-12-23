@@ -35,8 +35,32 @@ export function isPreview(card: HTMLElement) {
   return card.matches(wrapper) || (card.matches(previewImage) && !card.closest(wrapper))
 }
 
+// Signed-out X shows YouTube players as a button without a link. The ID is only
+// known when the text of the same post still contains the video's address.
+function matchPlayer(card: HTMLElement, button: HTMLElement) {
+  const domains = /^(?:(?:www|m)\.)?(?:youtube\.com|youtu\.be)$/i
+  if (![...button.querySelectorAll('div')].some(el => domains.test(el.textContent.trim()))) return null
+  // X gives a post's text and attachments ids with the same prefix.
+  const prefix = card.closest('[id$="-attachments"]')?.id.slice(0, -'attachments'.length)
+  const text = prefix && document.getElementById(prefix + 'text')
+  if (!text || text.closest(post) !== card.closest(post)) return null
+  const ids = new Set<string>()
+  for (const link of text.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+    const values = [link.href, link.title, linkText(link).trim()]
+    if (!values.some(value => /youtu\.?be/i.test(value))) continue
+    const found = values.map(videoId).filter(id => id !== null)
+    // An unreadable YouTube link could be the one that belongs to the player.
+    if (!found.length) return null
+    for (const id of found) ids.add(id)
+  }
+  const [id] = ids
+  return ids.size === 1 && id && card.parentElement ? { id, host: card.parentElement } : null
+}
+
 export function match(card: HTMLElement) {
   if (!isPreview(card)) return null
+  const button = card.matches(previewImage) && card.closest<HTMLElement>('button')
+  if (button) return matchPlayer(card, button)
   const links = [...card.querySelectorAll<HTMLAnchorElement>('a[href]')]
   const outer = card.closest<HTMLAnchorElement>('a[href]')
   if (outer) {
