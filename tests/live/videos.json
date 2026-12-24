@@ -1,0 +1,7 @@
+[
+  { "label": "ai", "name": "AI", "lookup": "next", "video": "H1QIXRFHAVU", "title": "Google Flow | Veo 3.1 Tutorial (AI2Play)" },
+  { "label": "dubbed", "name": "Auto-dubbed", "lookup": "next", "video": "WLDARkKs-T4", "title": "The Making of ANCESTRA (Google)" },
+  { "label": "paid", "name": "Paid promotion", "lookup": "player", "video": "KfODG5REyss", "title": "I finally saw quantum physics (Veritasium)" },
+  { "label": "language", "name": "Original language", "lookup": "player", "video": "WLDARkKs-T4", "title": "The Making of ANCESTRA (Google)" },
+  { "label": "camera", "name": "Captured with a camera", "lookup": "next", "video": "gfjgRHtDa38", "title": "I am really at the zoo (Truepic)" }
+]
