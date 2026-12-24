@@ -56,3 +56,22 @@ export function match(card: HTMLElement) {
     : card
   return id ? { id, host } : null
 }
+
+// One element plays the preview of whichever card is hovered or, on mobile, in focus.
+export const previews = 'ytd-video-preview, ytm-video-preview'
+
+// Find the card that a preview covers. The preview must play the video of that card.
+export function covered(cards: { id: string; host: HTMLElement }[]) {
+  for (const preview of document.querySelectorAll<HTMLElement>(previews)) {
+    const { left, top, width, height } = preview.getBoundingClientRect()
+    // Mobile puts the preview on a card some time before showing it.
+    if (!width || getComputedStyle(preview).opacity === '0') continue
+    const x = left + width / 2
+    const y = top + height / 2
+    for (const { id, host } of cards) {
+      const r = host.getBoundingClientRect()
+      if (x > r.left && x < r.right && y > r.top && y < r.bottom &&
+        [...preview.querySelectorAll('a')].some(link => videoId(link.href) === id)) return { preview, host }
+    }
+  }
+}

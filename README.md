@@ -50,7 +50,7 @@ New installations use **Icon + text**. Each badge pairs a small white symbol wit
 
 Only a track YouTube explicitly marks as original qualifies. Many videos, including some with a single audio track, have no such marker. The extension leaves the code out when the data is missing or conflicting. It never guesses from captions, the title or the selected playback language.
 
-Auto-dubbing alone never produces an AI badge. Ordinary ad placements never produce a paid promotion badge. Hover for full labels. Thumbnails remain clickable. The top-left layout moves below YouTube's native New badge. On thumbnails narrower than 180 pixels, Label Peek switches to compact symbols to leave room for New and the duration.
+Auto-dubbing alone never produces an AI badge. Ordinary ad placements never produce a paid promotion badge. Hover for full labels. Thumbnails remain clickable. The top-left layout moves below YouTube's native New badge. While YouTube plays a preview on a thumbnail, the badges stay readable on top of it and step around its promotion notice, captions, buttons and progress bar. They only hide while its seek picture is in the same spot. On thumbnails narrower than 180 pixels, Label Peek switches to compact symbols to leave room for New and the duration.
 
 YouTube starts enabled. **X is opt-in** and needs permission for `x.com`. Scrolling past a preview can send its video ID to YouTube, even if you never open it. The extension skips direct messages, ambiguous previews, unresolved short links, ads and collection covers. Other websites are outside this version's scope.
 
@@ -91,7 +91,7 @@ Run `pnpm test:live` by hand from a normal connection, for example before a rele
 
 ### Validation limits
 
-Automated browser tests use Chromium and, except for `pnpm test:live`, simulated responses. Manual checks covered Firefox private windows and Apple's WebKit extension framework. Paid promotion and Original language were checked with live YouTube on its desktop site, on its mobile site in Chromium and WebKit, and for a sample X post through a YouTube tab. They have not been checked in Safari on iOS or on the real x.com. Safari itself and native X permission prompts need further testing. Site markup and YouTube responses can change, and a successful response can still omit individual disclosures.
+Automated browser tests use Chromium and, except for `pnpm test:live`, simulated responses. Manual checks covered Firefox private windows and Apple's WebKit extension framework. Paid promotion and Original language were checked with live YouTube on its desktop site, on its mobile site in Chromium and WebKit, and for a sample X post through a YouTube tab. They have not been checked in Safari on iOS or on the real x.com. Badges on playing previews were checked with live YouTube in Chromium, signed out, on the desktop site and in phone emulation. They have not been checked in Safari, in Firefox or on signed-in feeds. Safari itself and native X permission prompts need further testing. Site markup and YouTube responses can change, and a successful response can still omit individual disclosures.
 
 ## License and credits
 

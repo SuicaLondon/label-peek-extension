@@ -23,6 +23,8 @@
   z-index: 4;
   direction: ltr;
 }
+/* Badges below a playing preview keep their place, because its own badges start there. */
+.lp-hidden { visibility: hidden; }
 .lp-badges[data-direction=vertical] { flex-direction: column; gap: 1px; }
 .lp-badges[data-direction=vertical] .lp-badge { height: 18px; }
 .lp-badges[data-position=top-right] {
