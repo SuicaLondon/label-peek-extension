@@ -54,7 +54,7 @@ Auto-dubbing alone never produces an AI badge. Ordinary ad placements never prod
 
 YouTube starts enabled. **X is opt-in** and needs permission for `x.com`. Scrolling past a preview can send its video ID to YouTube, even if you never open it. The extension skips direct messages, ambiguous previews, unresolved short links, ads and collection covers. Other websites are outside this version's scope.
 
-If labels are missing on X, turn on X in Label Peek and allow access to `x.com`. Keep a YouTube tab open in the same browsing mode with Label Peek enabled there. If an earlier request failed, wait one minute and reload X. Direct background requests can receive HTTP 403. Label Peek never opens a tab or follows a short link for you.
+If labels are missing on X, turn on X in Label Peek and allow access to `x.com`. Keep a YouTube tab open in the same browsing mode with Label Peek enabled there. Without one, Paid promotion and Original language can still be missing, because YouTube refuses those lookups unless they include a version number that only its own pages contain. If an earlier request failed, wait one minute and reload X. Direct background requests can receive HTTP 403. Label Peek never opens a tab or follows a short link for you.
 
 Center the preview on screen and open **Label Peek → X**. The message under the switch reports the state of that preview. If the link could not be matched, X may have omitted part of the video ID. Label Peek can read a complete address split across hidden text and a visible link, including a separate ellipsis. It skips incomplete or conflicting IDs. The popup reads a local status only. It does not receive the URL, post text or video ID.
 
@@ -91,7 +91,7 @@ Run `pnpm test:live` by hand from a normal connection, for example before a rele
 
 ### Validation limits
 
-Automated browser tests use Chromium and, except for `pnpm test:live`, simulated responses. Manual checks covered Firefox private windows and Apple's WebKit extension framework. Safari itself and native X permission prompts need further testing. Site markup and YouTube responses can change, and a successful response can still omit individual disclosures.
+Automated browser tests use Chromium and, except for `pnpm test:live`, simulated responses. Manual checks covered Firefox private windows and Apple's WebKit extension framework. Paid promotion and Original language were checked with live YouTube on its desktop site, on its mobile site in Chromium and WebKit, and for a sample X post through a YouTube tab. They have not been checked in Safari on iOS or on the real x.com. Safari itself and native X permission prompts need further testing. Site markup and YouTube responses can change, and a successful response can still omit individual disclosures.
 
 ## License and credits
 
