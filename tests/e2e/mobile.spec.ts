@@ -1,11 +1,27 @@
+import type { Request } from '@playwright/test'
 import { test, expect } from './fixture'
 
 const id = 'testVideo02'
 const ai = '.lp-badge[data-label="ai"]'
+const paid = '.lp-badge[data-label="paid"]'
+const language = '.lp-badge[data-label="language"]'
 
 test.use({ mobileSafari: true, viewport: { width: 360, height: 740 } })
 
-function reply(videoId: string) {
+function reply(request: Request) {
+  const { videoId, playbackContext } = request.postDataJSON()
+  if (request.url().includes('/player?')) {
+    // YouTube refuses player requests that do not name the player version on its page.
+    if (playbackContext?.contentPlaybackContext.signatureTimestamp !== 20802001) return { json: { playabilityStatus: { status: 'UNPLAYABLE' } } }
+    const paidContentOverlayRenderer = { text: { simpleText: 'Includes paid promotion' } }
+    return {
+      json: {
+        videoDetails: { videoId }, playabilityStatus: { status: 'OK' },
+        paidContentOverlay: { paidContentOverlayRenderer },
+        streamingData: { adaptiveFormats: [{ audioTrack: { id: 'en.4', displayName: 'English original' } }] },
+      },
+    }
+  }
   const items = [{ howThisWasMadeSectionViewModel: { bodyHeader: { content: 'Made with AI' } } }]
   const content = { structuredDescriptionContentRenderer: { items } }
   return {
@@ -43,7 +59,7 @@ const previews = {
 }
 
 const feed = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-  <script>var ytcfg = {"INNERTUBE_CLIENT_NAME":"MWEB","INNERTUBE_CLIENT_VERSION":"2.20990101.00.00"}</script>
+  <script>var ytcfg = {"INNERTUBE_CLIENT_NAME":"MWEB","INNERTUBE_CLIENT_VERSION":"2.20990101.00.00","STS":20802001}</script>
   <style>body { margin: 0 } a { display: block } a.media-item-thumbnail-container { height: 202px }
   a.YtmCompactMediaItemImage { width: 160px; height: 90px }</style>
   <a class="media-item-thumbnail-container" href="/watch?v=${id}&pp=abc"></a>
@@ -52,13 +68,15 @@ const feed = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
 test('mobile YouTube thumbnails get badges from the desktop client', async ({ context, page }) => {
   const clients: unknown[] = []
   await context.route('https://m.youtube.com/youtubei/**', route => {
-    const { context: { client }, videoId } = route.request().postDataJSON()
-    clients.push(client)
-    return route.fulfill(reply(videoId))
+    clients.push(route.request().postDataJSON().context.client)
+    return route.fulfill(reply(route.request()))
   })
   await context.route('https://m.youtube.com/', route => route.fulfill({ contentType: 'text/html', body: feed }))
   await page.goto('https://m.youtube.com/')
-  await expect(page.locator('.media-item-thumbnail-container').locator(ai)).toHaveText('AI')
+  const large = page.locator('.media-item-thumbnail-container')
+  await expect(large.locator(ai)).toHaveText('AI')
+  await expect(large.locator(paid)).toBeVisible()
+  await expect(large.locator(language)).toHaveText('EN')
   await expect(page.locator('.YtmCompactMediaItemImage .lp-badges')).toHaveClass(/lp-compact/)
   for (const client of clients) expect(client).toMatchObject({ clientName: 'WEB', clientVersion: expect.not.stringContaining('2099') })
 })
@@ -143,9 +161,9 @@ test.describe('X', () => {
     const origins: (string | undefined)[] = []
     await context.route('https://m.youtube.com/youtubei/**', route => {
       origins.push(route.request().headers().origin)
-      return route.fulfill(reply(route.request().postDataJSON().videoId))
+      return route.fulfill(reply(route.request()))
     })
-    await context.route('https://m.youtube.com/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><main></main>' }))
+    await context.route('https://m.youtube.com/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><script>var ytcfg = {"STS":20802001}</script><main></main>' }))
     await context.route('https://x.com/home', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8">
       <article><div id="_r_1_-text"><a href="https://t.co/a" title="https://youtu.be/${id}">youtu.be/${id}</a></div>
       <div id="_r_1_-attachments"><button aria-label="Play Clip"><div class="media" style="position:relative;width:300px;height:160px">
@@ -158,7 +176,10 @@ test.describe('X', () => {
     await youtube.goto('https://m.youtube.com/')
     const x = await context.newPage()
     await x.goto('https://x.com/home')
-    await expect(x.locator('.media').locator(ai)).toHaveText('AI')
+    const media = x.locator('.media')
+    await expect(media.locator(ai)).toHaveText('AI')
+    await expect(media.locator(paid)).toBeVisible()
+    await expect(media.locator(language)).toHaveText('EN')
     expect(new Set(origins)).toEqual(new Set(['https://m.youtube.com']))
   })
 })
