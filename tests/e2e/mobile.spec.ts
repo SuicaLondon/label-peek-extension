@@ -1,5 +1,6 @@
 import type { Request } from '@playwright/test'
 import { test, expect } from './fixture'
+import { playerReply, playerVersion } from './player-version'
 
 const id = 'testVideo02'
 const ai = '.lp-badge[data-label="ai"]'
@@ -9,18 +10,14 @@ const language = '.lp-badge[data-label="language"]'
 test.use({ mobileSafari: true, viewport: { width: 360, height: 740 } })
 
 function reply(request: Request) {
-  const { videoId, playbackContext } = request.postDataJSON()
+  const { videoId } = request.postDataJSON()
   if (request.url().includes('/player?')) {
-    // YouTube refuses player requests that do not name the player version on its page.
-    if (playbackContext?.contentPlaybackContext.signatureTimestamp !== 20802001) return { json: { playabilityStatus: { status: 'UNPLAYABLE' } } }
     const paidContentOverlayRenderer = { text: { simpleText: 'Includes paid promotion' } }
-    return {
-      json: {
-        videoDetails: { videoId }, playabilityStatus: { status: 'OK' },
-        paidContentOverlay: { paidContentOverlayRenderer },
-        streamingData: { adaptiveFormats: [{ audioTrack: { id: 'en.4', displayName: 'English original' } }] },
-      },
-    }
+    return playerReply(request, {
+      videoDetails: { videoId }, playabilityStatus: { status: 'OK' },
+      paidContentOverlay: { paidContentOverlayRenderer },
+      streamingData: { adaptiveFormats: [{ audioTrack: { id: 'en.4', displayName: 'English original' } }] },
+    })
   }
   const items = [{ howThisWasMadeSectionViewModel: { bodyHeader: { content: 'Made with AI' } } }]
   const content = { structuredDescriptionContentRenderer: { items } }
@@ -59,7 +56,7 @@ const previews = {
 }
 
 const feed = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-  <script>var ytcfg = {"INNERTUBE_CLIENT_NAME":"MWEB","INNERTUBE_CLIENT_VERSION":"2.20990101.00.00","STS":20802001}</script>
+  <script>var ytcfg = {"INNERTUBE_CLIENT_NAME":"MWEB","INNERTUBE_CLIENT_VERSION":"2.20990101.00.00"}</script>${playerVersion}
   <style>body { margin: 0 } a { display: block } a.media-item-thumbnail-container { height: 202px }
   a.YtmCompactMediaItemImage { width: 160px; height: 90px }</style>
   <a class="media-item-thumbnail-container" href="/watch?v=${id}&pp=abc"></a>
@@ -163,7 +160,7 @@ test.describe('X', () => {
       origins.push(route.request().headers().origin)
       return route.fulfill(reply(route.request()))
     })
-    await context.route('https://m.youtube.com/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><script>var ytcfg = {"STS":20802001}</script><main></main>' }))
+    await context.route('https://m.youtube.com/', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>${playerVersion}<main></main>` }))
     await context.route('https://x.com/home', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8">
       <article><div id="_r_1_-text"><a href="https://t.co/a" title="https://youtu.be/${id}">youtu.be/${id}</a></div>
       <div id="_r_1_-attachments"><button aria-label="Play Clip"><div class="media" style="position:relative;width:300px;height:160px">

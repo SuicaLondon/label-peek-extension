@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixture'
+import { playerReply, playerVersion } from './player-version'
 
 const full = 'testVideo02'
 const allLabels = 'aabbccddeef'
@@ -31,7 +32,7 @@ async function feed(page: Page, cards: string, hold?: Promise<void>) {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><meta charset="utf-8"><script>var ytcfg = {"STS":20802001}</script><style>
+      body: `<!doctype html><meta charset="utf-8">${playerVersion}<style>
         body { margin: 56px }
         a { display: inline-block; width: 240px; height: 134px; background: #bbb }
         .ytThumbnailOverlayBadgeViewModelTopStart { position: absolute; left: 4px; top: 4px; height: 20px }
@@ -39,16 +40,15 @@ async function feed(page: Page, cards: string, hold?: Promise<void>) {
     })
     const source = path.match(/^\/youtubei\/v1\/(next|player)$/)?.[1]
     if (!source) return route.abort()
-    const { videoId, playbackContext } = route.request().postDataJSON()
-    // YouTube refuses player requests that do not name the player version on its page.
-    const refused = source === 'player' && playbackContext?.contentPlaybackContext.signatureTimestamp !== 20802001
+    const { videoId } = route.request().postDataJSON()
     stats.requests.push(`${source}:${videoId}`)
     stats.peak = Math.max(stats.peak, ++stats.active)
     if (hold && videoId === full && source === 'next') await hold
     // Keep each mocked request in flight long enough to expose unbounded parallelism.
     await new Promise(resolve => setTimeout(resolve, 40))
     stats.active--
-    await route.fulfill({ json: refused ? { playabilityStatus: { status: 'UNPLAYABLE' } } : response(videoId, source) })
+    const json = response(videoId, source)
+    await route.fulfill(source === 'player' ? playerReply(route.request(), json) : { json })
   })
   await page.goto('https://www.youtube.com/')
   return stats
