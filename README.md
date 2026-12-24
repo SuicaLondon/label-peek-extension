@@ -81,11 +81,12 @@ pnpm test:live
 
 `pnpm check` runs the TypeScript compiler, Vite build, Vitest and Playwright. Chromium tests use isolated profiles and offline responses. X tests pre-grant host access in a temporary copy to bypass the native permission dialog during automation. The actual builds keep X optional.
 
-`pnpm test:live` is separate because it contacts YouTube. It builds the extension and looks up one public video per label, signed out, in a temporary Chromium profile. It fails if a label does not appear and says why: YouTube refused the lookup, with its reason, or it answered but the video no longer has the label. Replace such a video in [tests/live/videos.json](tests/live/videos.json). If the video's page still shows the label, YouTube has changed its answers and the extension needs an update instead.
+`pnpm test:live` is separate because it contacts YouTube. It builds the extension and looks up one public video per label, signed out, in a temporary Chromium profile. It fails if a badge does not appear, and says why. If YouTube refused the lookup, it prints YouTube's reason. If the video no longer has the label, replace it in [tests/live/videos.json](tests/live/videos.json), unless its page still shows the label. In that case YouTube has changed its answers and the extension needs an update.
+
+Run `pnpm test:live` by hand from a normal connection, for example before a release. No workflow runs it, because YouTube refused the lookups when it was tried on GitHub-hosted machines in December 2026.
 
 - Change the export in [src/providers/index.ts](src/providers/index.ts) to swap the provider. Implement [Provider](src/providers/types.ts) with a lookup per video, label group and requested labels. Return true for a confirmed disclosure, a BCP 47 tag for a confirmed original language, false for a checked absence and omit unverified labels. Review permissions and cache compatibility if the data source changes.
 - [CI](.github/workflows/ci.yml) runs when a pull request opens, reopens or receives new commits. Changes to `main` go through a pull request and must pass the **check** job. The repository owner handles merges.
-- [Live YouTube](.github/workflows/live.yml) runs `pnpm test:live` every Monday on a GitHub-hosted machine, or when started from the **Actions** tab. GitHub turns the schedule off after 60 days without repository activity.
 - [Deploy](.github/workflows/deploy.yml) builds the merged revision only when a PR merges into `main`. Download **label-peek-chrome**, **label-peek-firefox** and **label-peek-safari** under the run's **Artifacts**. Closing without merging or pushing directly to `main` uploads nothing. The workflow creates no public releases and publishes to no stores.
 
 ### Validation limits
