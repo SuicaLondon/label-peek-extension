@@ -37,8 +37,8 @@
 .lp-badges[data-position=bottom-left] { top: auto; bottom: calc(var(--lp-inset) + var(--lp-y)); max-width: calc(100% - 70px); }
 
 :is(a, ytd-thumbnail, #thumbnail-container):has(.ytThumbnailOverlayBadgeViewModelTopStart, .shortsLockupViewModelHostBadge) > .lp-badges[data-position=top-left] {
-  top: 32px;
-  max-height: calc(100% - 38px);
+  top: calc(32px + var(--lp-y));
+  max-height: calc(100% - 38px - var(--lp-y));
 }
 :is(a, ytd-thumbnail, #thumbnail-container):has(.ytThumbnailOverlayBadgeViewModelTopStart:is(.ytThumbnailOverlayBadgeViewModelMedium, .ytThumbnailOverlayBadgeViewModelSmall)) > .lp-badges[data-position=top-left] {
   top: 28px;
@@ -107,7 +107,9 @@
   padding: 0 1px;
   font-size: 9px;
 }
-:is(a, ytd-thumbnail, #thumbnail-container):has(.ytThumbnailOverlayBadgeViewModelTopStart, .shortsLockupViewModelHostBadge) > .lp-badges.lp-compact[data-style=icon] {
+/* Move small rows away from New, beside the duration. Shorts on phones have their title and
+   view count there, but enough room below New. */
+:is(a, ytd-thumbnail, #thumbnail-container):has(.ytThumbnailOverlayBadgeViewModelTopStart, .shortsLockupViewModelHostBadge):not(:has(.shortsLockupViewModelHostInlineMetadata)) > .lp-badges.lp-compact[data-style=icon] {
   inset: auto auto 3px 4px;
   max-height: calc(100% - 28px);
   max-width: calc(100% - 58px);
