@@ -4,7 +4,7 @@ import { Requests, within } from '../core/requests'
 import { groups, Throttled, type Group, type Results } from '../providers/types'
 import type { Reply } from '../core/cache'
 import { provider } from '../providers'
-import { clear, render } from '../ui/badges'
+import { clear, cover, render } from '../ui/badges'
 import * as yt from './youtube'
 import * as x from './twitter'
 
@@ -13,6 +13,7 @@ type Check = { next: number; expires?: number }
 
 function start(site: Site) {
   const { selector, match } = site === 'x' ? x : yt
+  const watched = site === 'x' ? selector : selector + ',' + yt.previews
   let prefs: Preferences = { ...defaults(site), enabled: false }
   const enabled = () => prefs.enabled && prefs.labels.length > 0
   const nearby = new Set<HTMLElement>()
@@ -121,6 +122,7 @@ function start(site: Site) {
     clearTimeout(expiryTimer)
     if (earliest < Infinity) expiryTimer = window.setTimeout(schedule, earliest - Date.now())
     for (const { id, host } of cards.values()) render(host, prefs, videos.get(id)?.results ?? {})
+    if (site === 'youtube') cover(yt.covered([...cards.values()]))
   }
 
   const viewport = new IntersectionObserver(entries => {
@@ -131,10 +133,18 @@ function start(site: Site) {
     schedule()
   }, { rootMargin: '120px 0px' })
 
+  // Previews come and go through classes on themselves or on the element around them.
+  const playback = new MutationObserver(schedule)
+
+  function watch(el: HTMLElement) {
+    if (el.matches(selector)) return viewport.observe(el)
+    for (const target of [el, el.parentElement]) if (target) playback.observe(target, { attributeFilter: ['class'] })
+  }
+
   function scan(node: Node) {
     if (!(node instanceof HTMLElement)) return
-    if (node.matches(selector)) viewport.observe(node)
-    node.querySelectorAll(selector).forEach(el => viewport.observe(el))
+    if (node.matches(watched)) watch(node)
+    node.querySelectorAll<HTMLElement>(watched).forEach(watch)
   }
 
   const mutations = new MutationObserver(records => {
@@ -153,6 +163,7 @@ function start(site: Site) {
     if (!enabled()) {
       mutations.disconnect()
       viewport.disconnect()
+      playback.disconnect()
       cancelAnimationFrame(frame)
       clearTimeout(expiryTimer)
       frame = 0
