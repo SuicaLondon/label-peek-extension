@@ -59,10 +59,12 @@ function point(tooltip: HTMLElement, badge: HTMLElement) {
 type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>
 const overlap = (a: Box, b: Box, by = 0) => a.left < b.right + by && a.right > b.left - by && a.top < b.bottom + by && a.bottom > b.top - by
 
-// Titles, menus and durations that sites draw on top of the preview.
+// Titles, menus and durations that sites draw on top of the preview. New only counts on phones,
+// where badges that make room for the menu could end up on it. Elsewhere the styles handle New.
 const overlays = [
   '.shortsLockupViewModelHostInlineMetadata .shortsLockupViewModelHostMetadataTitle',
   '.shortsLockupViewModelHostInlineMetadata .shortsLockupViewModelHostMetadataSubhead',
+  '.shortsLockupViewModelHostInlineMetadata ~ .shortsLockupViewModelHostBadge',
   '.shortsLockupViewModelHostInlineMetadataMenu', 'ytm-thumbnail-overlay-time-status-renderer',
 ].join(',')
 const posts = 'article, [data-testid="tweet"]'
@@ -95,12 +97,17 @@ function place(host: HTMLElement, row: HTMLElement) {
   let y = position === 'bottom-left' ? bottom + old.y - height : top - old.y
   const start = { x, y }
   const others = obstacles(host, box)
-  for (let pass = 0; pass < others.length; pass++) {
+  // A menu can be in the way twice, beside the row and again after it moved below New.
+  for (let pass = 0; pass < others.length * 2; pass++) {
     const hit = others.find(r => overlap(r, { left: x, right: x + width, top: y, bottom: y + height }, gap))
     if (!hit) break
     if (position === 'bottom-left') y = hit.top - gap - height
-    else if (position === 'top-right' && hit.width < box.width / 2) x = hit.left - gap - width
-    else y = hit.bottom + gap
+    // Stay beside a menu. If New leaves too little room there, go below both.
+    else if (position === 'top-right' && y === start.y && hit.left > box.left + box.width / 2) x = hit.left - gap - width
+    else {
+      x = start.x
+      y = hit.bottom + gap
+    }
   }
   // Stay in the corner when there is no free room inside the preview.
   if (y < box.top || y + height > box.bottom) y = start.y

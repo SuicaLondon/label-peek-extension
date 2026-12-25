@@ -35,14 +35,17 @@ const over = 'position:absolute;color:#fff;font:14px/18px sans-serif;'
 const caption = (text: string) => `<div style="${over}left:12px;right:12px;bottom:12px"><div style="display:inline-flex;height:20px;padding:0 8px"><div class="taken">${text}</div></div></div>`
 const text = (n: number) => `<div id="_r_${n}_-text"><a href="https://t.co/${n}" title="https://youtu.be/${id}">youtu.be/${id}</a></div>`
 // Reduced copies of the live markup, with everything the sites draw over a preview marked as taken.
-const previews = {
-  youtube: `<ytm-shorts-lockup-view-model class="cell" style="width:181px;height:272px">
+const short = (width: number, badge = '') => `<ytm-shorts-lockup-view-model class="cell ${badge}" style="width:${width}px;height:${width * 1.5}px">
       <a class="shortsLockupViewModelHostEndpoint reel-item-endpoint" href="/shorts/${id}" style="height:100%">
         <div class="shortsLockupViewModelHostInlineMetadata" style="${over}left:8px;right:8px;bottom:8px">
           <h3 class="shortsLockupViewModelHostMetadataTitle taken" style="margin:0;font:inherit">A title that needs<br>two lines</h3>
-          <div class="shortsLockupViewModelHostMetadataSubhead taken">1.1M views</div></div></a>
+          <div class="shortsLockupViewModelHostMetadataSubhead taken">1.1M views</div></div>
+        ${badge && `<yt-badge-view-model class="shortsLockupViewModelHostBadge taken" style="${over}left:5px;top:5px;width:32px;height:20px">${badge}</yt-badge-view-model>`}</a>
       <div class="shortsLockupViewModelHostInlineMetadataMenu taken" style="${over}top:0;right:0;width:40px;height:40px"></div>
-    </ytm-shorts-lockup-view-model>
+    </ytm-shorts-lockup-view-model>`
+const previews = {
+  // Shorts are this wide on phones of 320, 390, 402 and 430 pixels.
+  youtube: `${short(181)}${[140, 175, 181, 195].map(width => short(width, 'New')).join('')}
     <div class="cell" style="width:360px;height:202px"><a class="media-item-thumbnail-container" href="/watch?v=${id}" style="height:100%">
       <ytm-thumbnail-overlay-time-status-renderer class="taken" style="${over}right:8px;bottom:8px;width:54px;height:18px">1:02:33</ytm-thumbnail-overlay-time-status-renderer></a></div>
     <div class="cell" style="width:160px;height:90px"><a class="YtmCompactMediaItemImage" href="/watch?v=${id}" style="height:100%">
@@ -105,23 +108,33 @@ for (const site of ['youtube', 'x'] as const) {
       await context.route(url, route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8">
         <meta name="viewport" content="width=device-width"><style>body { margin: 0 } a { display: block } .cell { display: block; position: relative; margin-bottom: 12px }</style>
         ${previews[site]}<nav style="position:fixed;left:0;right:0;top:0;height:150px;background:#fff;display:none"></nav>` }))
-      await page.setViewportSize({ width: 360, height: 900 })
+      await page.setViewportSize({ width: 360, height: 1700 })
       // Chromium slows down animation frames in a tab behind another one.
       await page.bringToFront()
       await page.goto(url)
-      await expect(page.locator('.lp-badge')).toHaveCount(15)
+      const cards = await page.locator('.cell').count()
+      await expect(page.locator('.lp-badge')).toHaveCount(cards * labels.length)
       for (const direction of ['horizontal', 'vertical']) {
         for (const style of ['icon-text', 'icon', 'text', 'emoji', 'both']) {
           await popup.evaluate(value => chrome.storage.local.set(value), { [site]: { enabled: true, labels, order: labels, style, position, direction } })
-          await expect(page.locator(`.lp-badges[data-position=${position}]:is([data-style=${style}][data-direction=${direction}], .lp-compact)`)).toHaveCount(3)
+          await expect(page.locator(`.lp-badges[data-position=${position}]:is([data-style=${style}][data-direction=${direction}], .lp-compact)`)).toHaveCount(cards)
           await expect.poll(() => page.evaluate(() => {
             const taken = [...document.querySelectorAll('.taken')].map(el => el.getBoundingClientRect())
             return [...document.querySelectorAll('.lp-badge')].filter(badge => {
               const r = badge.getBoundingClientRect()
-              const box = badge.parentElement!.parentElement!.getBoundingClientRect()
+              const row = badge.parentElement!
+              const box = row.parentElement!.getBoundingClientRect()
               const inside = r.left >= box.left + 3 && r.top >= box.top + 3 && r.right <= box.right - 3 && r.bottom <= box.bottom - 3
-              return !inside || taken.some(t => r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top)
-            }).map(el => el.closest('.cell')!.firstElementChild!.className + ' ' + (el as HTMLElement).dataset.label)
+              // Badges that step aside still keep to an edge of the corner that the viewer chose.
+              const { left, right, top, bottom } = row.getBoundingClientRect()
+              const x = row.dataset.position === 'top-right' ? box.right - right : left - box.left
+              const y = row.dataset.position === 'bottom-left' ? box.bottom - bottom : top - box.top
+              const near = Math.min(x, y) < 10 && y < box.height / 2
+              return !inside || !near || taken.some(t => r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top)
+            }).map(el => {
+              const cell = el.closest('.cell')!
+              return [cell.className, cell.getAttribute('style'), (el as HTMLElement).dataset.label].join(' ')
+            })
           }), [style, position, direction].join(' ')).toEqual([])
         }
       }
