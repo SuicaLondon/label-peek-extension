@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixture'
+import { playerReply, playerVersion } from './player-version'
 
 const full = 'testVideo02'
 const allLabels = 'aabbccddeef'
@@ -31,7 +32,7 @@ async function feed(page: Page, cards: string, hold?: Promise<void>) {
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><meta charset="utf-8"><style>
+      body: `<!doctype html><meta charset="utf-8">${playerVersion}<style>
         body { margin: 56px }
         a { display: inline-block; width: 240px; height: 134px; background: #bbb }
         .ytThumbnailOverlayBadgeViewModelTopStart { position: absolute; left: 4px; top: 4px; height: 20px }
@@ -46,7 +47,8 @@ async function feed(page: Page, cards: string, hold?: Promise<void>) {
     // Keep each mocked request in flight long enough to expose unbounded parallelism.
     await new Promise(resolve => setTimeout(resolve, 40))
     stats.active--
-    await route.fulfill({ json: response(videoId, source) })
+    const json = response(videoId, source)
+    await route.fulfill(source === 'player' ? playerReply(route.request(), json) : { json })
   })
   await page.goto('https://www.youtube.com/')
   return stats
@@ -234,6 +236,16 @@ test('a failed promotion lookup leaves the disclosure visible', async ({ page })
   await expect(page.locator(ai)).toBeVisible()
   await expect(page.locator('.lp-badge[data-label=paid]')).toHaveCount(0)
   expect(stats.requests).toEqual([`next:${full}`])
+})
+
+test('a page without a player version still shows the other labels', async ({ page }) => {
+  const stats = await feed(page, '')
+  await page.locator('script').evaluate(el => el.remove())
+  await page.locator('main').evaluate((el, html) => el.insertAdjacentHTML('beforeend', html), card(full))
+  await expect(page.locator(ai)).toBeVisible()
+  await expect(page.locator('.lp-badge[data-label=dubbed]')).toBeVisible()
+  await expect.poll(() => stats.requests.length).toBe(2)
+  await expect(page.locator('.lp-badge')).toHaveCount(2)
 })
 
 test('language uses the original track and updates with a recycled video, independent of promotion', async ({ page, context, extensionId }) => {

@@ -3,20 +3,27 @@ import type { Label } from '../settings'
 
 const fallbackVersion = '2.20261217.11.00'
 let pageVersion: string | undefined
+let playerVersion: string | undefined
+
+// Content scripts cannot read the page's variables, only the inline scripts that set them.
+function pageSetting(pattern: RegExp) {
+  if (typeof document === 'undefined') return
+  for (const s of document.scripts) {
+    const match = !s.src && s.textContent?.match(pattern)
+    if (match) return match[1]
+  }
+}
+
 function webVersion() {
   // The mobile page advertises an MWEB version, but this provider parses WEB responses.
-  if (typeof document === 'undefined' || location.hostname === 'm.youtube.com') return fallbackVersion
-  if (pageVersion) return pageVersion
-  for (const s of document.scripts) {
-    if (s.src) continue
-    const match = s.textContent?.match(/"INNERTUBE_CLIENT_VERSION"\s*:\s*"([\d.]+)"/)
-    if (match) {
-      pageVersion = match[1]
-      return pageVersion
-    }
-  }
-  pageVersion = fallbackVersion
-  return pageVersion
+  if (globalThis.location?.hostname === 'm.youtube.com') return fallbackVersion
+  return pageVersion ??= pageSetting(/"INNERTUBE_CLIENT_VERSION"\s*:\s*"([\d.]+)"/) ?? fallbackVersion
+}
+
+// YouTube refuses player lookups that leave out the version of its video player.
+function playbackContext() {
+  playerVersion ??= pageSetting(/"STS"\s*:\s*(\d+)/)
+  return playerVersion && { contentPlaybackContext: { signatureTimestamp: Number(playerVersion) } }
 }
 
 function disclosureFields(wanted: Label[]) {
@@ -159,7 +166,7 @@ export const youtube = {
         redirect: 'error',
         referrerPolicy: 'no-referrer',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ context: { client }, videoId: id }),
+        body: JSON.stringify({ context: { client }, videoId: id, playbackContext: player ? playbackContext() : undefined }),
         signal: AbortSignal.timeout(8000),
       })
       if ([403, 429].includes(response.status) || response.status >= 500) throw new Throttled()

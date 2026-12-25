@@ -1,4 +1,5 @@
 import { test, expect } from './fixture'
+import { playerReply, playerVersion } from './player-version'
 
 test.use({ grantX: true })
 
@@ -89,18 +90,18 @@ test('X opts in, relays through YouTube and shares cached disclosures without sh
     const path = new URL(route.request().url()).pathname
     if (path === '/') return route.fulfill({
       contentType: 'text/html',
-      body: '<!doctype html><style>a { display:block; width:240px; height:130px }</style><main></main>',
+      body: `<!doctype html>${playerVersion}<style>a { display:block; width:240px; height:130px }</style><main></main>`,
     })
     const { videoId } = route.request().postDataJSON()
     requests.push(`${path}:${videoId}`)
     if (path === '/youtubei/v1/player') {
       const paidContentOverlayRenderer = { text: { simpleText: 'Includes paid promotion' } }
       const audioTrack = { id: 'pt-BR.4', displayName: 'Portuguese (BR) original' }
-      return route.fulfill({ json: {
+      return route.fulfill(playerReply(route.request(), {
         videoDetails: { videoId }, playabilityStatus: { status: 'OK' },
         paidContentOverlay: { paidContentOverlayRenderer },
         streamingData: { adaptiveFormats: [{ audioTrack }] },
-      } })
+      }))
     }
     const items = [{ howThisWasMadeSectionViewModel: { bodyHeader: { content: 'Made with AI' } } }]
     const content = { structuredDescriptionContentRenderer: { items } }

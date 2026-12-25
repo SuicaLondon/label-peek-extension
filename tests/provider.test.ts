@@ -123,6 +123,43 @@ describe('YouTube requests', () => {
   })
 })
 
+describe('Player version', () => {
+  const client = { clientName: 'WEB', clientVersion: '2.20261220.01.00', hl: 'en', gl: 'US' }
+
+  // The provider reads its page only once, so every page gets a fresh copy.
+  async function onPage(...scripts: string[]) {
+    vi.resetModules()
+    vi.stubGlobal('location', new URL('https://www.youtube.com/'))
+    vi.stubGlobal('document', { scripts: scripts.map(textContent => ({ src: '', textContent })) })
+    return (await import('../src/providers/youtube')).youtube
+  }
+
+  it('sends the number from the page with promotion and language lookups', async () => {
+    const request = respond(player)
+    const provider = await onPage('var ytInitialData = {}', 'ytcfg.set({"INNERTUBE_CLIENT_VERSION":"2.20261220.01.00","STS":20802001});')
+    await provider.lookup(id, 'player')
+    expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
+      videoId: id,
+      context: { client },
+      playbackContext: { contentPlaybackContext: { signatureTimestamp: 20802001 } },
+    })
+  })
+
+  it('leaves the number out of the AI, dubbing and camera lookup', async () => {
+    const request = respond(next())
+    const provider = await onPage('ytcfg.set({"INNERTUBE_CLIENT_VERSION":"2.20261220.01.00","STS":20802001});')
+    await provider.lookup(id, 'disclosure')
+    expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({ videoId: id, context: { client } })
+  })
+
+  it('sends the lookup without a number when the page has none', async () => {
+    const request = respond(player)
+    const provider = await onPage('ytcfg.set({"INNERTUBE_CLIENT_VERSION":"2.20261220.01.00"});')
+    expect(await provider.lookup(id, 'player', ['paid'])).toEqual({ paid: false })
+    expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({ videoId: id, context: { client } })
+  })
+})
+
 describe('Original language', () => {
   const english = { displayName: 'English (US) original', id: 'en-US.4', audioIsDefault: false }
   const dub = { displayName: 'Japanese', id: 'ja.10', audioIsDefault: true, isAutoDubbed: true }

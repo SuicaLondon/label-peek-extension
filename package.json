@@ -11,6 +11,7 @@
     "build:ios": "pnpm build && bash scripts/ios.sh",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:live": "pnpm build && node tests/live/run.mjs",
     "check": "pnpm build && pnpm test && pnpm test:e2e"
   },
   "devDependencies": {
