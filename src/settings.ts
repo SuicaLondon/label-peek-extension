@@ -46,3 +46,9 @@ export async function load(site: Site): Promise<Preferences> {
 export function save(site: Site, prefs: Preferences): Promise<void> {
   return webext.storage.local.set({ [site]: prefs })
 }
+
+// Removing X access and saving its settings are separate steps. The popup and the
+// background take turns, so neither overwrites settings the other is changing.
+export async function whileChangingX<T>(work: () => Promise<T>): Promise<T> {
+  return await navigator.locks.request('x-settings', work)
+}

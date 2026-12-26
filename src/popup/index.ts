@@ -1,4 +1,4 @@
-import { defaults, labels, load, save, zh, type Label, type Preferences, type Site } from '../settings'
+import { defaults, labels, load, save, whileChangingX, zh, type Label, type Preferences, type Site } from '../settings'
 import { render } from '../ui/badges'
 import { labelIcon } from '../ui/icons'
 import { clearCache, setXAccess } from './actions'
@@ -102,19 +102,21 @@ async function update(changes: Partial<Preferences>, reset = false) {
   const previous = prefs[target]
   const next = { ...previous, ...changes }
   const needsAccess = target === 'x' && (reset || next.enabled !== previous.enabled)
-  try {
-    if (needsAccess) {
-      main.inert = true
-      if (!await setXAccess(next.enabled)) {
-        refresh()
-        notify(t('X access was not changed.'))
-        return
-      }
+  async function apply() {
+    if (needsAccess && !await setXAccess(next.enabled)) {
+      refresh()
+      notify(t('X access was not changed.'))
+      return
     }
     prefs[target] = next
     refresh()
     await save(target, next)
     if (reset) notify(t('Defaults restored'))
+  }
+  try {
+    if (needsAccess) main.inert = true
+    // Browsers only show the access prompt directly after a click, so turning X on never waits.
+    await (needsAccess && !next.enabled ? whileChangingX(apply) : apply())
   } catch {
     if (prefs[target] === next) prefs[target] = previous
     refresh()

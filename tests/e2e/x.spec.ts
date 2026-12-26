@@ -284,3 +284,28 @@ test('a visible X preview waits for an opening YouTube tab to accept lookups', a
   await expect(x.locator(ai).locator('svg')).toHaveCount(1)
   expect(requests).toEqual(['/youtubei/v1/next:' + id])
 })
+
+test('resetting X turns it off and keeps the default settings', async ({ context, extensionId }) => {
+  const popup = await context.newPage()
+  await popup.goto(`chrome-extension://${extensionId}/index.html`)
+  await popup.locator('#x').click()
+  await popup.locator('#enabled').check()
+  await popup.locator('#style').selectOption('text')
+  const state = () => popup.evaluate(async () => {
+    const { x } = await chrome.storage.local.get('x') as { x: { enabled: boolean; style: string } }
+    return { enabled: x.enabled, style: x.style, scripts: (await chrome.scripting.getRegisteredContentScripts()).length }
+  })
+  await expect.poll(state).toEqual({ enabled: true, style: 'text', scripts: 1 })
+  // The test copy always has X access, so only pretend to remove it.
+  const revoke = () => {
+    chrome.permissions.remove = (async () => true) as typeof chrome.permissions.remove
+    chrome.permissions.contains = (async () => false) as typeof chrome.permissions.contains
+  }
+  await popup.evaluate(revoke)
+  await context.serviceWorkers()[0].evaluate(revoke)
+  await popup.locator('#reset').click()
+  await expect(popup.locator('#status')).toContainText('Defaults restored')
+  await expect.poll(state).toEqual({ enabled: false, style: 'icon-text', scripts: 0 })
+  await expect(popup.locator('#enabled')).not.toBeChecked()
+  await expect(popup.locator('main')).not.toHaveAttribute('inert')
+})
