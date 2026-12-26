@@ -16,10 +16,11 @@ xcrun "$tool" "$PWD/dist/safari" \
 
 project="$(find "$output" -name '*.xcodeproj' -print -quit)"
 test -n "$project"
-# Newer packagers name the app after its title and only the extension after the
-# identifier. Xcode rejects an extension whose identifier does not extend the app's.
+# Packagers can name the app after its title. Older ones do the same to the
+# extension, newer ones use the identifier there. Xcode rejects an extension whose
+# identifier does not extend the app's, so use the identifier for both.
 find "$project" -maxdepth 1 -name 'project.*' -type f \
-  -exec sed -i '' "s/\"${bundle%.*}\.Label-Peek\"/\"$bundle\"/g" {} +
+  -exec sed -E -i '' "s/\"${bundle%.*}\.Label-Peek(\.Extension)?\"/\"$bundle\1\"/g" {} +
 xcodebuild -project "$project" -alltargets -configuration Debug -sdk iphonesimulator \
   ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO SYMROOT="$output/build" -quiet build
 app="$(find "$output/build" -name '*.app' -type d -print -quit)"
