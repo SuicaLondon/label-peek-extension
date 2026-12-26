@@ -243,7 +243,7 @@ it('keeps the settings saved by a reset that also removes X access', async () =>
   const { prefs, scripting, revokeX } = await background()
   prefs.x.style = 'text'
   const { save, whileChangingX } = await import('../src/settings')
-  // The popup removes access first and saves a moment later.
+  // Access is removed while the popup is still saving.
   await whileChangingX(async () => {
     revokeX()
     await new Promise(resolve => setTimeout(resolve, 20))
