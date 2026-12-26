@@ -16,7 +16,7 @@ for (const dir of ['public', 'public/icons']) {
 for (const file of [...icons, 'preview.jpg']) {
   const path = join('public', file)
   assert((await lstat(path)).isFile(), 'Expected a regular asset file')
-  assert(!(await readFile(path)).includes('impeccable:prompt'), 'Remove design prompts before packaging assets')
+  assert(!(await readFile(path)).includes(':prompt'), 'Remove embedded notes before packaging assets')
 }
 await build({
   ...shared, root: 'src/popup',
