@@ -26,14 +26,29 @@ async function background(mobile = false) {
     id: 'label-peek', onMessage: event(), onInstalled: event(), onStartup: event(),
   }
   const onRemoved = event()
+  const revoked = event()
+  const registered = new Set(['label-peek-x'])
+  const scripting = {
+    getRegisteredContentScripts: vi.fn(async () => [...registered].map(id => ({ id }))),
+    unregisterContentScripts: vi.fn(async ({ ids }: { ids: string[] }) => {
+      for (const id of ids) if (!registered.delete(id)) throw new Error('Nonexistent script ID')
+    }),
+  }
   const query = vi.fn(async (_filter: chrome.tabs.QueryInfo): Promise<Partial<chrome.tabs.Tab>[]> => [{ id: 1, incognito: false }])
   const onChanged = event()
   vi.stubGlobal('chrome', {
-    runtime, permissions: { contains, onRemoved: event() },
+    runtime, scripting, permissions: { contains, onRemoved: revoked },
     tabs: { sendMessage: send, query, onRemoved: mobile ? onRemoved : event() },
     windows: mobile ? undefined : { onRemoved, getAll: async () => [] },
     storage: { local, onChanged },
   })
+  // Queue exclusive work like the browser does.
+  let held: Promise<unknown> = Promise.resolve()
+  vi.stubGlobal('navigator', { locks: { request: (_name: string, work: () => Promise<unknown>) => {
+    const result = held.then(work)
+    held = result.catch(() => {})
+    return result
+  } } })
   vi.stubGlobal('fetch', vi.fn(() => { throw new Error('Unexpected fetch') }))
   await import('../src/background')
   const listener = runtime.onMessage.addListener.mock.calls[0][0]
@@ -53,11 +68,20 @@ async function background(mobile = false) {
     prefs[site] = { ...oldValue, ...next }
     onChanged.addListener.mock.calls[0][0]({ [site]: { oldValue, newValue: prefs[site] } }, 'local')
   }
+  // Report saved preferences to the listener, as browser storage does.
+  local.set.mockImplementation(async data => {
+    const { x } = data as { x?: typeof prefs.x }
+    if (x) changeSettings('x', x)
+  })
+  function revokeX() {
+    contains.mockResolvedValue(false)
+    revoked.addListener.mock.calls[0][0]({ origins: ['https://x.com/*'] })
+  }
   function authorize(relay: number) {
     const sender = { id: runtime.id, frameId: 0, url: 'https://www.youtube.com/', tab: { id: 1 } }
     return new Promise<boolean>(resolve => listener({ type: 'authorize', relay }, sender, resolve))
   }
-  return { prefs, check, local, send, query, contains, closePrivateWindow, changeSettings, authorize, reload }
+  return { prefs, check, local, send, query, contains, closePrivateWindow, changeSettings, authorize, reload, revokeX, scripting }
 }
 
 afterEach(() => {
@@ -204,4 +228,28 @@ it('checks a video again when the page reloads during a lookup', async () => {
   await reload(1)
   expect((await check('youtube'))?.results).toEqual({ paid: true })
   expect((await lost)?.results).toEqual({})
+})
+
+it('turns X off once when its access is removed in the browser', async () => {
+  const { prefs, scripting, revokeX } = await background()
+  revokeX()
+  await vi.waitFor(() => expect(scripting.getRegisteredContentScripts).toHaveBeenCalledTimes(2))
+  expect(prefs.x.enabled).toBe(false)
+  expect(prefs.x.labels).toEqual(['language'])
+  expect(scripting.unregisterContentScripts).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the settings saved by a reset that also removes X access', async () => {
+  const { prefs, scripting, revokeX } = await background()
+  prefs.x.style = 'text'
+  const { save, whileChangingX } = await import('../src/settings')
+  // Access is removed while the popup is still saving.
+  await whileChangingX(async () => {
+    revokeX()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    await save('x', defaults('x'))
+  })
+  await vi.waitFor(() => expect(scripting.getRegisteredContentScripts).toHaveBeenCalledTimes(2))
+  expect(prefs.x).toEqual(defaults('x'))
+  expect(scripting.unregisterContentScripts).toHaveBeenCalledTimes(1)
 })

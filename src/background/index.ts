@@ -1,5 +1,5 @@
 import { webext as api, xOrigin } from '../webext'
-import { defaults, load, save, type Label, type Site, type Preferences } from '../settings'
+import { defaults, load, save, whileChangingX, type Label, type Site, type Preferences } from '../settings'
 import { DisclosureCache, type Reply } from '../core/cache'
 import { within } from '../core/requests'
 import { isMessagePath, siteFor } from '../core/sites'
@@ -185,18 +185,20 @@ if (api.windows?.onRemoved) {
 }
 
 async function syncX() {
-  const prefs = await load('x')
-  const enabled = prefs.enabled && await hasXAccess()
-  if (prefs.enabled && !enabled) await save('x', { ...prefs, enabled: false })
-  const id = 'label-peek-x'
-  const registered = await api.scripting.getRegisteredContentScripts({ ids: [id] })
-  if (!enabled) {
-    if (registered.length) await api.scripting.unregisterContentScripts({ ids: [id] })
-    return
-  }
-  if (!registered.length) {
-    await api.scripting.registerContentScripts([{ id, matches: [xOrigin], js: ['content.js'] }])
-  }
+  const enabled = await whileChangingX(async () => {
+    const granted = await hasXAccess()
+    const prefs = await load('x')
+    const enabled = prefs.enabled && granted
+    if (prefs.enabled && !enabled) await save('x', { ...prefs, enabled: false })
+    const id = 'label-peek-x'
+    const registered = await api.scripting.getRegisteredContentScripts({ ids: [id] })
+    if (!enabled && registered.length) await api.scripting.unregisterContentScripts({ ids: [id] })
+    if (enabled && !registered.length) {
+      await api.scripting.registerContentScripts([{ id, matches: [xOrigin], js: ['content.js'] }])
+    }
+    return enabled
+  })
+  if (!enabled) return
   // Registration affects future navigations. Also activate already open X tabs.
   for (const tab of await api.tabs.query({ url: xOrigin })) {
     if (tab.id != null && !tab.discarded) {

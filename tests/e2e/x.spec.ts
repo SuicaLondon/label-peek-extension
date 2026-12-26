@@ -1,3 +1,5 @@
+import type { BrowserContext, Page, Worker } from '@playwright/test'
+import type { Preferences } from '../../src/settings'
 import { test, expect } from './fixture'
 import { playerReply, playerVersion } from './player-version'
 
@@ -283,4 +285,119 @@ test('a visible X preview waits for an opening YouTube tab to accept lookups', a
   await expect(x.locator(ai)).toHaveText('AI')
   await expect(x.locator(ai).locator('svg')).toHaveCount(1)
   expect(requests).toEqual(['/youtubei/v1/next:' + id])
+})
+
+test('resetting X turns it off and keeps the default settings', async ({ context, extensionId }) => {
+  const popup = await context.newPage()
+  await popup.goto(`chrome-extension://${extensionId}/index.html`)
+  await popup.locator('#x').click()
+  await popup.locator('#enabled').check()
+  await popup.locator('#style').selectOption('text')
+  const state = () => popup.evaluate(async () => {
+    const { x } = await chrome.storage.local.get('x') as { x: { enabled: boolean; style: string } }
+    return { enabled: x.enabled, style: x.style, scripts: (await chrome.scripting.getRegisteredContentScripts()).length }
+  })
+  await expect.poll(state).toEqual({ enabled: true, style: 'text', scripts: 1 })
+  // The test copy always has X access, so only pretend to remove it.
+  const revoke = () => {
+    chrome.permissions.remove = (async () => true) as typeof chrome.permissions.remove
+    chrome.permissions.contains = (async () => false) as typeof chrome.permissions.contains
+  }
+  await popup.evaluate(revoke)
+  await context.serviceWorkers()[0].evaluate(revoke)
+  await popup.locator('#reset').click()
+  await expect(popup.locator('#status')).toContainText('Defaults restored')
+  await expect.poll(state).toEqual({ enabled: false, style: 'icon-text', scripts: 0 })
+  await expect(popup.locator('#enabled')).not.toBeChecked()
+  await expect(popup.locator('main')).not.toHaveAttribute('inert')
+})
+
+test.describe('settings changed while the background checks X access', () => {
+  const stored = (popup: Page) => popup.evaluate(async () => {
+    const { x } = await chrome.storage.local.get('x') as { x?: Preferences }
+    const scripts = await chrome.scripting.getRegisteredContentScripts()
+    return { enabled: x?.enabled, style: x?.style, position: x?.position, labels: x?.labels, scripts: scripts.length }
+  })
+
+  // The test copy always has X access, so pretend to grant and remove it.
+  async function setAccess(contexts: (Page | Worker)[], granted: boolean) {
+    for (const target of contexts) {
+      await (target as Page).evaluate(granted => {
+        chrome.permissions.request = (async () => true) as typeof chrome.permissions.request
+        chrome.permissions.remove = (async () => true) as typeof chrome.permissions.remove
+        chrome.permissions.contains = (async () => granted) as typeof chrome.permissions.contains
+      }, granted)
+    }
+  }
+
+  // Hold the background's next read of the X settings, before or after it happens.
+  async function holdRead(worker: Worker, when: 'before' | 'after') {
+    await worker.evaluate(when => {
+      const { local } = chrome.storage
+      const get = local.get.bind(local) as (key: unknown) => Promise<unknown>
+      Object.assign(globalThis, { held: false })
+      local.get = (async (key: unknown) => {
+        if (key !== 'x') return get(key)
+        local.get = get as typeof local.get
+        const early = when === 'after' ? await get(key) : undefined
+        await new Promise<void>(release => Object.assign(globalThis, { held: true, release }))
+        return early ?? get(key)
+      }) as typeof local.get
+    }, when)
+    return {
+      reached: () => expect.poll(() => worker.evaluate(() => Reflect.get(globalThis, 'held'))).toBe(true),
+      release: () => worker.evaluate(() => Reflect.get(globalThis, 'release')()),
+    }
+  }
+
+  async function open(context: BrowserContext, extensionId: string) {
+    const popup = await context.newPage()
+    await popup.goto(`chrome-extension://${extensionId}/index.html`)
+    await popup.locator('#x').click()
+    return { popup, worker: context.serviceWorkers()[0] }
+  }
+
+  test('turning X on again wins over an older access check', async ({ context, extensionId }) => {
+    const { popup, worker } = await open(context, extensionId)
+    await popup.locator('#enabled').check()
+    await expect.poll(() => stored(popup)).toMatchObject({ enabled: true, scripts: 1 })
+
+    await setAccess([popup, worker], false)
+    const read = await holdRead(worker, 'before')
+    await popup.locator('#enabled').uncheck()
+    await read.reached()
+    // The background has seen that access is gone. Now the user grants it again.
+    await setAccess([popup, worker], true)
+    await popup.locator('#enabled').check()
+    await popup.waitForTimeout(200)
+    await read.release()
+
+    await expect(popup.locator('main')).not.toHaveAttribute('inert')
+    await popup.waitForTimeout(300)
+    await expect.poll(() => stored(popup)).toMatchObject({ enabled: true, scripts: 1 })
+    await expect(popup.locator('#enabled')).toBeChecked()
+  })
+
+  test('quick edits survive when the background turns X off', async ({ context, extensionId }) => {
+    const { popup, worker } = await open(context, extensionId)
+    // Access disappears right after X is turned on.
+    await setAccess([worker], false)
+    const read = await holdRead(worker, 'after')
+    await popup.locator('#enabled').check()
+    await read.reached()
+    await popup.locator('#style').selectOption('text')
+    await popup.locator('input[value="top-right"]').check()
+    await popup.locator('#camera').check()
+    await popup.locator('#paid').uncheck()
+    // The popup shows every edit at once, even while saving has to wait.
+    await expect(popup.locator('#preview .lp-badges')).toHaveText('AIDubbedCameraEN')
+    await popup.waitForTimeout(200)
+    await read.release()
+
+    await expect.poll(() => stored(popup)).toEqual({
+      enabled: false, style: 'text', position: 'top-right', labels: ['ai', 'dubbed', 'language', 'camera'], scripts: 0,
+    })
+    await expect(popup.locator('#enabled')).not.toBeChecked()
+    await expect(popup.locator('#style')).toHaveValue('text')
+  })
 })

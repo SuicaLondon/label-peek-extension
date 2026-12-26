@@ -1,4 +1,4 @@
-import { defaults, labels, load, save, zh, type Label, type Preferences, type Site } from '../settings'
+import { defaults, labels, load, save, whileChangingX, zh, type Label, type Preferences, type Site } from '../settings'
 import { render } from '../ui/badges'
 import { labelIcon } from '../ui/icons'
 import { clearCache, setXAccess } from './actions'
@@ -105,6 +105,7 @@ async function update(changes: Partial<Preferences>, reset = false) {
   try {
     if (needsAccess) {
       main.inert = true
+      // Browsers only show the access prompt directly after a click, so ask before waiting.
       if (!await setXAccess(next.enabled)) {
         refresh()
         notify(t('X access was not changed.'))
@@ -113,7 +114,20 @@ async function update(changes: Partial<Preferences>, reset = false) {
     }
     prefs[target] = next
     refresh()
-    await save(target, next)
+    // Only the popup saves YouTube settings, so they never have to wait.
+    if (target === 'youtube') await save(target, next)
+    else {
+      const saved = await whileChangingX(async () => {
+        const merged = { ...await load(target), ...changes }
+        await save(target, merged)
+        return merged
+      })
+      // Show what was saved, unless a newer edit is still waiting.
+      if (prefs[target] === next) {
+        prefs[target] = saved
+        refresh()
+      }
+    }
     if (reset) notify(t('Defaults restored'))
   } catch {
     if (prefs[target] === next) prefs[target] = previous

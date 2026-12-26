@@ -157,8 +157,19 @@ describe('X link previews', () => {
     expect(twitter.match(render('<article>' + short + nested + '</article>', twitter.selector))).toBeNull()
   })
 
-  it('keeps matching a displayed URL after badges add text to its media', () => {
-    const link = '<a href="https://t.co/a">' + url + '<span data-testid="card.media"></span></a>'
+  // A site chooses its own preview title, so the title can name any video.
+  it.each([
+    ['a title', '<article><div data-testid="card.wrapper"><a href="https://t.co/a">youtu.be/' + id + '</a></div></article>'],
+    ['a label', '<article><div data-testid="card.wrapper"><a href="https://t.co/a" aria-label="youtu.be/' + id + '"></a></div></article>'],
+    ['a title beside a link to another site', '<article><a href="https://t.co/a">example.com/page</a><div data-testid="card.wrapper"><a href="https://t.co/a">youtu.be/' + id + '</a></div></article>'],
+    ['a signed-out title', '<article><div id="_r_1_-attachments">' + imageLink + '<a href="https://t.co/a">youtu.be/' + id + '</a></div></article>'],
+    ['a signed-out image link', '<article>' + imageLink.replace('</a>', 'youtu.be/' + id + '</a>') + '</article>'],
+  ])('does not trust %s inside the preview', (_name, html) => {
+    expect(twitter.match(render(html, twitter.selector))).toBeNull()
+  })
+
+  it('keeps matching an expanded URL after badges add text to its media', () => {
+    const link = '<a href="https://t.co/a" data-expanded-url="' + url + '"><span data-testid="card.media"></span></a>'
     const card = render('<article><div data-testid="card.wrapper">' + link + '</div></article>', twitter.selector)
     const matched = twitter.match(card)!
     expect(matched.id).toBe(id)

@@ -46,3 +46,9 @@ export async function load(site: Site): Promise<Preferences> {
 export function save(site: Site, prefs: Preferences): Promise<void> {
   return webext.storage.local.set({ [site]: prefs })
 }
+
+// The popup and the background both save X settings. Taking turns to read, change
+// and save them keeps either from overwriting the other with older values.
+export async function whileChangingX<T>(work: () => Promise<T>): Promise<T> {
+  return await navigator.locks.request('x-settings', work)
+}
