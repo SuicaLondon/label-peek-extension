@@ -6,6 +6,9 @@ const wrapper = '[data-testid="card.wrapper"]'
 const previewImage = 'img[src^="https://pbs.twimg.com/card_img/"]'
 export const selector = wrapper + ', ' + previewImage
 
+// X writes the addresses in a post's text. The linked site writes the text in its preview.
+const previewParts = wrapper + ', [id$="-attachments"]'
+
 const messages = [
   '[data-testid^="dm" i]', '[data-testid^="message" i]', '[data-testid="conversation"]',
   '[data-testid^="chat" i]', '[data-testid^="xchat" i]', '[data-testid^="directMessage" i]',
@@ -73,16 +76,17 @@ export function match(card: HTMLElement) {
   const href = links[0].href
   let id = videoId(href)
   if (!id && /^https:\/\/t\.co\/[\w-]+$/.test(href)) {
+    const trusted: HTMLAnchorElement[] = []
     // Match the same short link within this post only. Never follow it.
     const owner = card.parentElement?.closest(scope)
     if (owner) {
       for (const link of owner.querySelectorAll<HTMLAnchorElement>('a[href]')) {
         if (link.closest(messages) || link.querySelector(messages)) continue
-        if (link !== outer && link.href === href && !link.closest(wrapper) && link.closest(scope) === owner) links.push(link)
+        if (link !== outer && link.href === href && !link.closest(previewParts) && link.closest(scope) === owner) trusted.push(link)
       }
     }
-    const ids = new Set<string>()
-    for (const link of links) {
+    const ids = new Set(links.map(link => videoId(link.dataset.expandedUrl ?? '')).filter(id => id !== null))
+    for (const link of trusted) {
       // X can keep the full URL in hidden spans and append a display ellipsis.
       // Only normalize the displayed text. videoId still requires all 11 characters.
       const displayed = linkText(link).trim().replace(/(?:…|\.{3})$/, '')
